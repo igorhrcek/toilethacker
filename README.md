@@ -30,8 +30,8 @@
       <sub><b>Clean Discussions</b></sub>
     </td>
     <td align="center">
-      <img src="docs/screenshots/comment-menu.png" width="250" alt="Anchored Liquid Glass comment actions menu and sticky toolbar" /><br />
-      <sub><b>Anchored Actions & Sticky Bar</b></sub>
+      <img src="docs/screenshots/themes.png" width="250" alt="Dark Theme gallery with Dracula selected among 54 reading-first themes" /><br />
+      <sub><b>54 Reading-First Themes</b></sub>
     </td>
   </tr>
 </table>

@@ -215,56 +215,40 @@ final class ToiletHackerUITests: XCTestCase {
         sleep(4)
         captureScreenshot(app: app, named: "comments")
 
-        // 3. Scroll slightly down for sticky toolbar + open anchored ••• comment menu
-        app.swipeUp()
-        sleep(1)
-        let optionsBtn = app.buttons.matching(
-            NSPredicate(format: "identifier BEGINSWITH 'comment-options-'")
-        ).firstMatch
-        if optionsBtn.waitForExistence(timeout: 5) {
-            optionsBtn.tap()
-            sleep(1)
-        }
-        captureScreenshot(app: app, named: "comment-menu")
-
-        // Dismiss menu if open
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.25)).tap()
-        sleep(1)
-
-        // 4. Search with ergonomic 44pt filter bar & quick filters
+        // 3. Search with ergonomic 44pt filter bar & quick filters
         app.tabBars.buttons["Search"].tap()
         sleep(1)
         captureScreenshot(app: app, named: "search")
 
-        // 5. Profile tab showing Account card + Reading Stats summary & quick teaser
+        // 4. Profile tab showing Account card + Reading Stats summary & quick teaser
         app.tabBars.buttons["Profile"].tap()
         let karmaFarmer = app.staticTexts["Karma Farmer"]
         XCTAssertTrue(karmaFarmer.waitForExistence(timeout: 5))
         sleep(1)
         captureScreenshot(app: app, named: "profile")
 
-        // 6. Full Gamified Reading Stats dashboard
+        // 5. Full Gamified Reading Stats dashboard
         karmaFarmer.tap()
         let distanceEquivalents = app.staticTexts["Distance Equivalents"]
         XCTAssertTrue(distanceEquivalents.waitForExistence(timeout: 5))
         sleep(1)
         captureScreenshot(app: app, named: "stats")
 
-        // 7. Settings overview (5 preference groups including App Icon & iCloud Sync)
+        // 6. Settings overview (5 preference groups including App Icon & iCloud Sync)
         app.tabBars.buttons["Settings"].tap()
         let appIconRow = app.staticTexts["App Icon"]
         XCTAssertTrue(appIconRow.waitForExistence(timeout: 5))
         sleep(1)
         captureScreenshot(app: app, named: "settings-overview")
 
-        // 8. Redesigned full-width App Icon picker (9 Light/Dark/Tinted icons)
+        // 7. Redesigned full-width App Icon picker (9 Light/Dark/Tinted icons)
         appIconRow.tap()
         let codeRoll = app.buttons["app-icon-codeRoll"]
         XCTAssertTrue(codeRoll.waitForExistence(timeout: 5))
         sleep(1)
         captureScreenshot(app: app, named: "app-icons")
 
-        // 9. Appearance (Live Preview, Story Style, Surface, Accents)
+        // 8. Appearance (Live Preview, Story Style, Surface, Accents)
         let backButton = app.navigationBars.buttons.element(boundBy: 0)
         if backButton.waitForExistence(timeout: 3) {
             backButton.tap()
@@ -275,6 +259,16 @@ final class ToiletHackerUITests: XCTestCase {
         appearanceRow.tap()
         sleep(1)
         captureScreenshot(app: app, named: "appearance-preview")
+
+        // 9. Theme gallery (54 reading-first themes with Dracula selected)
+        let darkThemeRow = app.staticTexts["Dark Theme"]
+        XCTAssertTrue(darkThemeRow.waitForExistence(timeout: 5))
+        darkThemeRow.tap()
+        let dracula = app.buttons["theme-card-dracula"]
+        XCTAssertTrue(dracula.waitForExistence(timeout: 5))
+        dracula.tap()
+        sleep(1)
+        captureScreenshot(app: app, named: "themes")
     }
 
     @MainActor
