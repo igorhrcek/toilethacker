@@ -191,6 +191,7 @@ final class ToiletHackerUITests: XCTestCase {
     @MainActor
     func testCaptureMarketingScreenshots() {
         let app = XCUIApplication()
+        app.launchArguments = ["--screenshot-demo-stats"]
         app.launch()
 
         let feedTab = app.tabBars.buttons["Feed"]
@@ -211,7 +212,7 @@ final class ToiletHackerUITests: XCTestCase {
         let targetPill = commentPills.count > 1 ? commentPills.element(boundBy: 1) : commentPills.firstMatch
         XCTAssertTrue(targetPill.waitForExistence(timeout: 8))
         targetPill.tap()
-        sleep(5)
+        sleep(4)
         captureScreenshot(app: app, named: "comments")
 
         // 3. Scroll slightly down for sticky toolbar + open anchored ••• comment menu
@@ -235,17 +236,43 @@ final class ToiletHackerUITests: XCTestCase {
         sleep(1)
         captureScreenshot(app: app, named: "search")
 
-        // 5. Settings overview
+        // 5. Profile tab showing Account card + Reading Stats summary & quick teaser
+        app.tabBars.buttons["Profile"].tap()
+        let karmaFarmer = app.staticTexts["Karma Farmer"]
+        XCTAssertTrue(karmaFarmer.waitForExistence(timeout: 5))
+        sleep(1)
+        captureScreenshot(app: app, named: "profile")
+
+        // 6. Full Gamified Reading Stats dashboard
+        karmaFarmer.tap()
+        let distanceEquivalents = app.staticTexts["Distance Equivalents"]
+        XCTAssertTrue(distanceEquivalents.waitForExistence(timeout: 5))
+        sleep(1)
+        captureScreenshot(app: app, named: "stats")
+
+        // 7. Settings overview (5 preference groups including App Icon & iCloud Sync)
         app.tabBars.buttons["Settings"].tap()
+        let appIconRow = app.staticTexts["App Icon"]
+        XCTAssertTrue(appIconRow.waitForExistence(timeout: 5))
         sleep(1)
         captureScreenshot(app: app, named: "settings")
 
-        // 6. Appearance (Live Preview, Story Style, Accents, and 9 App Icons)
+        // 8. Redesigned full-width App Icon picker (9 Light/Dark/Tinted icons)
+        appIconRow.tap()
+        let codeRoll = app.buttons["app-icon-codeRoll"]
+        XCTAssertTrue(codeRoll.waitForExistence(timeout: 5))
+        sleep(1)
+        captureScreenshot(app: app, named: "app-icons")
+
+        // 9. Appearance (Live Preview, Story Style, Surface, Accents)
+        let backButton = app.navigationBars.buttons.element(boundBy: 0)
+        if backButton.waitForExistence(timeout: 3) {
+            backButton.tap()
+            sleep(1)
+        }
         let appearanceRow = app.staticTexts["Appearance"]
         XCTAssertTrue(appearanceRow.waitForExistence(timeout: 5))
         appearanceRow.tap()
-        sleep(1)
-        app.swipeUp()
         sleep(1)
         captureScreenshot(app: app, named: "appearance")
     }
