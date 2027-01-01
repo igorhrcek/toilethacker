@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.1 - 2027-01-01
+
+- Make comment loading significantly faster with racing and streaming
+
 ## v1.2.0 - 2027-01-01
 
 - Add iCloud settings sync and Files picker backup import/export
