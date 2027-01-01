@@ -6,7 +6,7 @@
 
 **A blazingly fast, calm, and deeply customizable Hacker News client for iOS.**
 
-*Built for 120Hz ProMotion speed, Apollo-grade tactile polish, and power-user control — without the cluttered UI or sprawling settings maze.*
+*Built for 120Hz ProMotion speed, crisp native design, and power-user control - without the cluttered UI or sprawling settings maze.*
 
 ![Platform: iOS 17+](https://img.shields.io/badge/iOS-17%2B-000000?style=flat-square&logo=apple&logoColor=white)
 ![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white)
@@ -61,34 +61,34 @@ Most Hacker News apps force an uncomfortable trade-off: either stripped-down rea
 ## Highlights
 
 ### ⚡ Built for 120Hz Speed
-- **0ms Cold Start** — Local SQLite WAL snapshots paint your feed immediately on launch before refreshing in the background.
-- **Instant Full Threads** — Hybrid Algolia + Firebase loading fetches entire discussions in a single shot while preserving exact Hacker News ordering and highlighting brand-new comments since your last visit.
-- **Zero-WebView Rendering** — Custom linear-time HTML parsing turns Hacker News comments, links, quotes, italics, and dedented code blocks into crisp native typography without main-thread stalls.
-- **Native UIKit Short-Pull Swipes** — Effortless 120fps swipe-right (Upvote / Save) and swipe-left (Reply / Collapse to Top) actions with calibrated haptics and zero vertical scroll interference.
+- **0ms Cold Start** - Local SQLite WAL snapshots paint your feed immediately on launch before refreshing in the background.
+- **Instant Full Threads** - Hybrid Algolia + Firebase loading fetches entire discussions in a single shot while preserving exact Hacker News ordering and highlighting brand-new comments since your last visit.
+- **Zero-WebView Rendering** - Custom linear-time HTML parsing turns Hacker News comments, links, quotes, italics, and dedented code blocks into crisp native typography without main-thread stalls.
+- **Native UIKit Short-Pull Swipes** - Effortless 120fps swipe-right (Upvote / Save) and swipe-left (Reply / Collapse to Top) actions with calibrated haptics and zero vertical scroll interference.
 
 ### 💬 Crafted for Deep Discussions
-- **Razor-Thin Thread Rails** — Clean color-coded nesting rails, compact reply indentation (adjustable down to 4pt), and per-comment hairline dividers.
-- **Anchored Liquid Glass Action Menu** — Tap `•••` on any comment for an instant, zero-overhead pull-down menu with icons: Upvote, Save, Reply, Parent Comment peek, Author Profile, Select Text, Copy, Share, Collapse to Top, and Edit/Delete/Flag.
-- **Sticky Discussion Toolbar** — As you scroll deep into a thread, one-tap **Read Article**, **Upvote**, and **Save** controls smoothly appear in the top bar so you never lose your place.
-- **Thread Navigation** — Floating Previous/Next root comment jump bar, instant tap-to-collapse, Collapse to Top, and in-thread search with match stepping.
+- **Razor-Thin Thread Rails** - Clean color-coded nesting rails, compact reply indentation (adjustable down to 4pt), and per-comment hairline dividers.
+- **Anchored Liquid Glass Action Menu** - Tap `•••` on any comment for an instant, zero-overhead pull-down menu with icons: Upvote, Save, Reply, Parent Comment peek, Author Profile, Select Text, Copy, Share, Collapse to Top, and Edit/Delete/Flag.
+- **Sticky Discussion Toolbar** - As you scroll deep into a thread, one-tap **Read Article**, **Upvote**, and **Save** controls smoothly appear in the top bar so you never lose your place.
+- **Thread Navigation** - Floating Previous/Next root comment jump bar, instant tap-to-collapse, Collapse to Top, and in-thread search with match stepping.
 
 ### ✍️ Full Hacker News Account & Writing
-- **Sign In & Sign Up** directly with Hacker News — session credentials are stored strictly in Apple Keychain.
-- **Submit & Participate** — Post URLs, Ask HN, and Show HN with live character limits; write, edit, and delete comments with an HN formatting toolbar and auto-saved drafts.
-- **Complete Profile** — View your karma, join date, and all seven activity feeds (Submissions, Comment Threads, Favorite Stories & Comments, Upvoted Stories & Comments, and Hidden).
-- **Optimistic Interactions** — Instant tactile feedback for voting, bookmarking, hiding, and flagging with automatic rollback if a request fails.
+- **Sign In & Sign Up** directly with Hacker News - session credentials are stored strictly in Apple Keychain.
+- **Submit & Participate** - Post URLs, Ask HN, and Show HN with live character limits; write, edit, and delete comments with an HN formatting toolbar and auto-saved drafts.
+- **Complete Profile** - View your karma, join date, and all seven activity feeds (Submissions, Comment Threads, Favorite Stories & Comments, Upvoted Stories & Comments, and Hidden).
+- **Optimistic Interactions** - Instant tactile feedback for voting, bookmarking, hiding, and flagging with automatic rollback if a request fails.
 
 ### 🎨 Deep Customization, Zero Clutter
-Four logical sections — **Appearance**, **Reading & Navigation**, **Focus & Filters**, and **Data & Storage** — backed by a real-time **Live Preview**:
-- **5 Curated Surfaces** — System, Light, warm Paper, Dark, and true OLED Black, plus optional Softer Text Contrast.
-- **Any Accent Color** — 6 hand-picked palettes or a full custom color picker that themes the entire app.
-- **Typography & Spacing** — 4 typefaces (*San Francisco*, *New York*, *Rounded*, *Monospace*), adjustable headline weight, and visual `+/-` controls for text scale, row padding, line spacing, and reply indent.
-- **Site Icons** — Independent **Size** (*Hidden*, *Small*, *Large*) and **Style** (*Full Color*, *Monochrome*) options.
-- **Focus & Filters** — Word-boundary-safe **Block AI Posts** filter (zero false positives), Hide Visited Stories, mindful pagination (disable infinite scroll), muted keywords/domains/users, and 1-tap `archive.today` / Wayback Machine snapshots.
-- **12 Feeds & Power Search** — Top, Best, New, Ask, Show, Jobs, Active, Classic, Second Chance Pool, Yesterday, 100+ Points, and 300+ Points, plus Algolia search with `by:`, `points>`, `@date`, and `#comment` filters.
+Four logical sections - **Appearance**, **Reading & Navigation**, **Focus & Filters**, and **Data & Storage** - backed by a real-time **Live Preview**:
+- **5 Curated Surfaces** - System, Light, warm Paper, Dark, and true OLED Black, plus optional Softer Text Contrast.
+- **Any Accent Color** - 6 hand-picked palettes or a full custom color picker that themes the entire app.
+- **Typography & Spacing** - 4 typefaces (*San Francisco*, *New York*, *Rounded*, *Monospace*), adjustable headline weight, and visual `+/-` controls for text scale, row padding, line spacing, and reply indent.
+- **Site Icons** - Independent **Size** (*Hidden*, *Small*, *Large*) and **Style** (*Full Color*, *Monochrome*) options.
+- **Focus & Filters** - Word-boundary-safe **Block AI Posts** filter (zero false positives), Hide Visited Stories, mindful pagination (disable infinite scroll), muted keywords/domains/users, and 1-tap `archive.today` / Wayback Machine snapshots.
+- **12 Feeds & Power Search** - Top, Best, New, Ask, Show, Jobs, Active, Classic, Second Chance Pool, Yesterday, 100+ Points, and 300+ Points, plus Algolia search with `by:`, `points>`, `@date`, and `#comment` filters.
 
 ### 🧩 Interactive Home Screen Widgets
-- **Medium** (2 stories) and **Large** (5 stories) Home Screen widgets for **Top**, **Best**, **New**, **Ask HN**, and **Show HN**.
+- **Medium** (2 stories) and **Large** (6 stories) Home Screen widgets for **Top**, **Best**, **New**, **Ask HN**, and **Show HN**.
 - Tap any headline on your Home Screen to jump straight into that story or discussion inside Toilet Hacker.
 
 ### 🔒 Private by Design
