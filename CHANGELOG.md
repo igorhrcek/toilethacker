@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.1 - 2027-01-01
+
+- Add PolyForm Noncommercial 1.0.0 license and sync Vesnik changelog notes to GitHub Releases
+- Fix resetting back to the default Code Roll app icon
+
 ## v1.1.0 - 2027-01-01
 
 - Add GitHub release automation recipe and repository release conventions
