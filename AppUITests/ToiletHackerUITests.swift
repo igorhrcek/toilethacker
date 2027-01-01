@@ -251,6 +251,61 @@ final class ToiletHackerUITests: XCTestCase {
     }
 
     @MainActor
+    func testAppIconSelectionAndResetToDefault() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let settingsTab = app.tabBars.buttons["Settings"]
+        XCTAssertTrue(settingsTab.waitForExistence(timeout: 15))
+        settingsTab.tap()
+
+        let appIconRow = app.staticTexts["App Icon"]
+        XCTAssertTrue(appIconRow.waitForExistence(timeout: 5))
+        appIconRow.tap()
+
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func dismissIconAlertIfPresent() {
+            let okButton = springboard.alerts.buttons["OK"]
+            if okButton.waitForExistence(timeout: 3) {
+                okButton.tap()
+            }
+        }
+
+        let codeRoll = app.buttons["app-icon-codeRoll"]
+        let darkRoll = app.buttons["app-icon-darkRoll"]
+        let stallHacker = app.buttons["app-icon-stallHacker"]
+        XCTAssertTrue(darkRoll.waitForExistence(timeout: 5))
+
+        func waitSelected(_ button: XCUIElement, message: String) {
+            let predicate = NSPredicate(format: "isSelected == true")
+            let exp = XCTNSPredicateExpectation(predicate: predicate, object: button)
+            let result = XCTWaiter.wait(for: [exp], timeout: 5.0)
+            if result != .completed {
+                captureScreenshot(app: app, named: "icon-fail-\(button.identifier)")
+                XCTFail("\(message) (value: \(String(describing: button.value)))")
+            }
+        }
+
+        darkRoll.tap()
+        dismissIconAlertIfPresent()
+        waitSelected(darkRoll, message: "Dark Roll must be selected after tapping it")
+        XCTAssertFalse(codeRoll.isSelected, "Code Roll must no longer be selected")
+        captureScreenshot(app: app, named: "icon-selected-darkRoll")
+
+        stallHacker.tap()
+        dismissIconAlertIfPresent()
+        waitSelected(stallHacker, message: "Stall Hacker must be selected after tapping it")
+        XCTAssertFalse(darkRoll.isSelected, "Dark Roll must no longer be selected")
+        captureScreenshot(app: app, named: "icon-selected-stallHacker")
+
+        codeRoll.tap()
+        dismissIconAlertIfPresent()
+        waitSelected(codeRoll, message: "Code Roll must be selected after resetting to default")
+        XCTAssertFalse(stallHacker.isSelected, "Stall Hacker must no longer be selected")
+        captureScreenshot(app: app, named: "icon-selected-codeRoll")
+    }
+
+    @MainActor
     private func captureScreenshot(app: XCUIApplication, named name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

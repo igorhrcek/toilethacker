@@ -100,9 +100,13 @@ public enum PlatformAppIcon {
                   currentIcon != choice else { return }
             if choice == .codeRoll {
                 do {
-                    try await UIApplication.shared.setAlternateIconName(choice.settableAlternateIconName)
-                } catch {
                     try await UIApplication.shared.setAlternateIconName(nil)
+                    if UIApplication.shared.alternateIconName != nil {
+                        try await UIApplication.shared
+                            .setAlternateIconName(choice.settableAlternateIconName)
+                    }
+                } catch {
+                    try await UIApplication.shared.setAlternateIconName(choice.settableAlternateIconName)
                 }
             } else {
                 try await UIApplication.shared.setAlternateIconName(choice.settableAlternateIconName)

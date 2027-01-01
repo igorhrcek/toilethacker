@@ -263,7 +263,7 @@ private struct AppearanceSettingsView: View {
                                 }
                                 .frame(width: 34, height: 34)
                             }
-                            .buttonStyle(TactileButtonStyle(pressedScale: 0.92))
+                            .buttonStyle(.borderless)
                             .accessibilityLabel(accent.title)
 
                             if index < AppSettings.AccentPalette.presetCases.count - 1 {
@@ -328,124 +328,6 @@ private struct AppearanceSettingsView: View {
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
-    }
-}
-
-// MARK: - 1a. App Icon
-
-private struct AppIconSettingsView: View {
-    @Environment(AppEnvironment.self) private var env
-    @Environment(\.colorScheme) private var systemColorScheme
-    @State private var isSwitchingAppIcon = false
-
-    private var palette: ThemePalette {
-        ThemePalette.resolve(settings: env.settings, systemColorScheme: systemColorScheme)
-    }
-
-    var body: some View {
-        Form {
-            Section {
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3),
-                    spacing: 16
-                ) {
-                    ForEach(AppSettings.AppIconChoice.allCases) { choice in
-                        let selected = env.settings.appIcon == choice
-                        Button {
-                            guard !isSwitchingAppIcon else { return }
-                            PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
-                            isSwitchingAppIcon = true
-                            env.settings.appIcon = choice
-                            Task {
-                                do {
-                                    try await PlatformAppIcon.apply(choice)
-                                } catch {
-                                    env.showToast(
-                                        error.localizedDescription,
-                                        systemImage: "exclamationmark.triangle",
-                                        style: .error
-                                    )
-                                }
-                                env.settings.appIcon = PlatformAppIcon.currentIcon
-                                isSwitchingAppIcon = false
-                            }
-                        } label: {
-                            VStack(spacing: 8) {
-                                ZStack(alignment: .bottomTrailing) {
-                                    appIconPreview(for: choice)
-                                        .frame(width: 72, height: 72)
-                                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                        .overlay {
-                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                                .strokeBorder(
-                                                    selected ? palette.accent : palette.separator,
-                                                    lineWidth: selected ? 2.5 : 0.75
-                                                )
-                                        }
-                                        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
-
-                                    if selected {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .font(.system(size: 18, weight: .semibold))
-                                            .foregroundStyle(palette.accent)
-                                            .background(Circle().fill(palette.background).padding(1))
-                                            .offset(x: 4, y: 4)
-                                    }
-                                }
-
-                                Text(choice.title)
-                                    .font(.system(size: 12, weight: selected ? .semibold : .medium))
-                                    .foregroundStyle(selected ? palette.primaryText : palette.secondaryText)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 2)
-                        }
-                        .buttonStyle(TactileButtonStyle(pressedScale: 0.95))
-                        .accessibilityLabel("\(choice.title) app icon")
-                    }
-                }
-                .padding(.vertical, 8)
-            } footer: {
-                Text("All 9 icons support Light, Dark, and iOS Home Screen Tinted styles.")
-            }
-        }
-        .navigationTitle("App Icon")
-        #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-        #endif
-            .onAppear {
-                env.settings.appIcon = PlatformAppIcon.currentIcon
-            }
-    }
-
-    @ViewBuilder
-    private func appIconPreview(for choice: AppSettings.AppIconChoice) -> some View {
-        #if os(iOS)
-            if let uiImage = UIImage(named: choice.previewAssetName) {
-                Image(uiImage: uiImage)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                fallbackIconTile(for: choice)
-            }
-        #else
-            fallbackIconTile(for: choice)
-        #endif
-    }
-
-    private func fallbackIconTile(for choice: AppSettings.AppIconChoice) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(choice == .occupiedStall ? Color(hex: 0x1B1D23) : Color(hex: 0xFF6600))
-            Image(
-                systemName: choice == .classicY ? "y.square" :
-                    (choice == .occupiedStall ? "door.left.hand.closed" : "scroll.fill")
-            )
-            .font(.system(size: 26, weight: .semibold))
-            .foregroundStyle(.white)
-        }
     }
 }
 
