@@ -99,16 +99,7 @@ public enum PlatformAppIcon {
             guard UIApplication.shared.supportsAlternateIcons else {
                 throw HNError.actionRejected("Alternate app icons are not supported on this device.")
             }
-            if choice == .codeRoll {
-                do {
-                    try await UIApplication.shared.setAlternateIconName(nil)
-                    return
-                } catch {
-                    try await UIApplication.shared.setAlternateIconName(choice.settableAlternateIconName)
-                }
-            } else {
-                try await UIApplication.shared.setAlternateIconName(choice.settableAlternateIconName)
-            }
+            try await UIApplication.shared.setAlternateIconName(choice.alternateIconName)
         #endif
     }
 }

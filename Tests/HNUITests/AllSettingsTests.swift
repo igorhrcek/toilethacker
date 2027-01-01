@@ -245,7 +245,6 @@ struct AllSettingsTests {
         let all = AppSettings.AppIconChoice.allCases
         #expect(all.count == 9)
         #expect(AppSettings.AppIconChoice.codeRoll.alternateIconName == nil)
-        #expect(AppSettings.AppIconChoice.codeRoll.settableAlternateIconName == "AppIconCodeRoll")
         #expect(AppSettings.AppIconChoice.darkRoll.alternateIconName == "AppIconDarkRoll")
         #expect(AppSettings.AppIconChoice.stallHacker.alternateIconName == "AppIconStallHacker")
         #expect(AppSettings.AppIconChoice.porcelainThrone.alternateIconName == "AppIconPorcelainThrone")
@@ -260,7 +259,7 @@ struct AllSettingsTests {
         #expect(AppSettings.AppIconChoice.from(systemAlternateIconName: "AppIconDarkRoll") == .darkRoll)
         for choice in all {
             #expect(
-                AppSettings.AppIconChoice.from(systemAlternateIconName: choice.settableAlternateIconName)
+                AppSettings.AppIconChoice.from(systemAlternateIconName: choice.alternateIconName)
                     == choice
             )
         }
