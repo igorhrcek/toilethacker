@@ -1,5 +1,8 @@
 provider: claude
 
+ai:
+  on_error: plain
+
 style:
   preset: keepachangelog
   product: "a fast, native Hacker News reader for iOS"
