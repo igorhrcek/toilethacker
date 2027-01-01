@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.0 - 2027-01-01
+
+- Add iCloud settings sync and Files picker backup import/export
+- Place Full Story preview image above title with zero-layout-shift preloading
+- Add gamified usage stats, scroll distance tracking, and Profile dashboard
+
 ## v1.1.3 - 2027-01-01
 
 - Ensure just release syncs CHANGELOG.md notes into GitHub Releases even when compare link is present
