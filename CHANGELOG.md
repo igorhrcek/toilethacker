@@ -1,0 +1,7 @@
+# Changelog
+
+## v1.1.0 - 2027-01-01
+
+- Add GitHub release automation recipe and repository release conventions
+- Add 7 new custom app icons (9 total), overhaul Search with 44pt filter controls & quick operators, refresh README screenshots, and add Vesnik release automation
+- Configure Vesnik plain fallback when Claude CLI is not authenticated
