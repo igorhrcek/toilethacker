@@ -135,18 +135,30 @@ public struct FeedView: View {
                 }
             }
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 7) {
+                Image(systemName: viewModel.selectedFeed.systemImage)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(palette.accent)
                 Text(viewModel.selectedFeed.title)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.system(size: 16.5, weight: .bold))
                     .foregroundStyle(palette.primaryText)
+                    .lineLimit(1)
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 11.5, weight: .bold))
                     .foregroundStyle(palette.secondaryText)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
+            .padding(.horizontal, 16)
+            .frame(minWidth: 112, minHeight: 38)
             .background(Capsule().fill(palette.surface))
+            .overlay {
+                Capsule()
+                    .strokeBorder(palette.separator, lineWidth: 0.75)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Capsule())
         }
+        .accessibilityLabel("Select feed: \(viewModel.selectedFeed.title)")
+        .accessibilityIdentifier("feed-picker-menu")
     }
 
     private func storyList(filterResult: FilterResult) -> some View {

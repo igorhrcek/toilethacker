@@ -85,18 +85,17 @@ public struct StoryRowView: View {
                         .frame(minWidth: 20, alignment: .trailing)
                 }
 
-                // Left content column: Compact hides top domain bar & icons; Standard/Full show full
-                // editorial metadata
+                // Left content column: Compact keeps site icons while hiding the top domain bar and author
                 Button(action: onTapStory) {
-                    HStack(alignment: .top, spacing: 10) {
-                        if !isCompact, siteIconStyle == .large, let host = item.rootHost {
+                    HStack(alignment: isCompact ? .center : .top, spacing: 10) {
+                        if siteIconStyle == .large, let host = item.rootHost {
                             FaviconView(
                                 host: host,
                                 palette: palette,
                                 style: .large,
                                 colorMode: siteIconColorMode
                             )
-                            .padding(.top, 2)
+                            .padding(.top, isCompact ? 0 : 2)
                         }
 
                         VStack(alignment: .leading, spacing: isCompact ? 4 : 5) {
@@ -147,11 +146,21 @@ public struct StoryRowView: View {
                                 }
 
                                 if isCompact, let domain = item.displayDomain {
-                                    Text(domain)
-                                        .foregroundStyle(
-                                            tintMetadataAccent ? palette.accent : palette.tertiaryText
-                                        )
-                                        .lineLimit(1)
+                                    HStack(spacing: 4) {
+                                        if siteIconStyle == .small, let host = item.rootHost {
+                                            FaviconView(
+                                                host: host,
+                                                palette: palette,
+                                                style: .small,
+                                                colorMode: siteIconColorMode
+                                            )
+                                        }
+                                        Text(domain)
+                                            .foregroundStyle(
+                                                tintMetadataAccent ? palette.accent : palette.tertiaryText
+                                            )
+                                            .lineLimit(1)
+                                    }
                                 } else if isCompact, item.kind == .job {
                                     Text("YC Job")
                                         .fontWeight(.semibold)

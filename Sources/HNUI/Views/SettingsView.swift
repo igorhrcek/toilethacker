@@ -31,6 +31,17 @@ public struct SettingsView: View {
                     }
 
                     NavigationLink {
+                        AppIconSettingsView()
+                    } label: {
+                        settingsHubRow(
+                            title: "App Icon",
+                            subtitle: env.settings.appIcon.title,
+                            icon: "app.badge.fill",
+                            color: palette.accent
+                        )
+                    }
+
+                    NavigationLink {
                         ReadingSettingsView()
                     } label: {
                         settingsHubRow(
@@ -80,6 +91,9 @@ public struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .onAppear {
+                env.settings.appIcon = PlatformAppIcon.currentIcon
+            }
             .sheet(isPresented: $isShowingImportExport) {
                 ImportExportSheet()
                     .tint(palette.accent)
@@ -139,7 +153,6 @@ public struct SettingsView: View {
 private struct AppearanceSettingsView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.colorScheme) private var systemColorScheme
-    @State private var isSwitchingAppIcon = false
 
     private var palette: ThemePalette {
         ThemePalette.resolve(settings: env.settings, systemColorScheme: systemColorScheme)
@@ -264,75 +277,6 @@ private struct AppearanceSettingsView: View {
                 Toggle("Tint Site & Author Labels", isOn: $env.settings.tintMetadataAccent)
             }
 
-            Section {
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3),
-                    spacing: 14
-                ) {
-                    ForEach(AppSettings.AppIconChoice.allCases) { choice in
-                        let selected = env.settings.appIcon == choice
-                        Button {
-                            guard !isSwitchingAppIcon else { return }
-                            PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
-                            isSwitchingAppIcon = true
-                            env.settings.appIcon = choice
-                            Task {
-                                do {
-                                    try await PlatformAppIcon.apply(choice)
-                                } catch {
-                                    env.showToast(
-                                        error.localizedDescription,
-                                        systemImage: "exclamationmark.triangle",
-                                        style: .error
-                                    )
-                                }
-                                env.settings.appIcon = PlatformAppIcon.currentIcon
-                                isSwitchingAppIcon = false
-                            }
-                        } label: {
-                            VStack(spacing: 7) {
-                                ZStack(alignment: .bottomTrailing) {
-                                    appIconPreview(for: choice)
-                                        .frame(width: 66, height: 66)
-                                        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                                        .overlay {
-                                            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                                .strokeBorder(
-                                                    selected ? palette.accent : palette.separator,
-                                                    lineWidth: selected ? 2.5 : 0.75
-                                                )
-                                        }
-                                        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
-
-                                    if selected {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .font(.system(size: 18, weight: .semibold))
-                                            .foregroundStyle(palette.accent)
-                                            .background(Circle().fill(palette.background).padding(1))
-                                            .offset(x: 4, y: 4)
-                                    }
-                                }
-
-                                Text(choice.title)
-                                    .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
-                                    .foregroundStyle(selected ? palette.primaryText : palette.secondaryText)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 2)
-                        }
-                        .buttonStyle(TactileButtonStyle(pressedScale: 0.95))
-                        .accessibilityLabel("\(choice.title) app icon")
-                    }
-                }
-                .padding(.vertical, 6)
-            } header: {
-                Text("App Icon")
-            } footer: {
-                Text("All 9 icons support Light, Dark, and iOS Home Screen Tinted styles.")
-            }
-
             Section("Typography & Layout") {
                 Picker("Typeface", selection: $env.settings.font) {
                     ForEach(AppSettings.FontChoice.allCases) { choice in
@@ -384,6 +328,93 @@ private struct AppearanceSettingsView: View {
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+}
+
+// MARK: - 1a. App Icon
+
+private struct AppIconSettingsView: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.colorScheme) private var systemColorScheme
+    @State private var isSwitchingAppIcon = false
+
+    private var palette: ThemePalette {
+        ThemePalette.resolve(settings: env.settings, systemColorScheme: systemColorScheme)
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3),
+                    spacing: 16
+                ) {
+                    ForEach(AppSettings.AppIconChoice.allCases) { choice in
+                        let selected = env.settings.appIcon == choice
+                        Button {
+                            guard !isSwitchingAppIcon else { return }
+                            PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
+                            isSwitchingAppIcon = true
+                            env.settings.appIcon = choice
+                            Task {
+                                do {
+                                    try await PlatformAppIcon.apply(choice)
+                                } catch {
+                                    env.showToast(
+                                        error.localizedDescription,
+                                        systemImage: "exclamationmark.triangle",
+                                        style: .error
+                                    )
+                                }
+                                env.settings.appIcon = PlatformAppIcon.currentIcon
+                                isSwitchingAppIcon = false
+                            }
+                        } label: {
+                            VStack(spacing: 8) {
+                                ZStack(alignment: .bottomTrailing) {
+                                    appIconPreview(for: choice)
+                                        .frame(width: 72, height: 72)
+                                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                .strokeBorder(
+                                                    selected ? palette.accent : palette.separator,
+                                                    lineWidth: selected ? 2.5 : 0.75
+                                                )
+                                        }
+                                        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+
+                                    if selected {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.system(size: 18, weight: .semibold))
+                                            .foregroundStyle(palette.accent)
+                                            .background(Circle().fill(palette.background).padding(1))
+                                            .offset(x: 4, y: 4)
+                                    }
+                                }
+
+                                Text(choice.title)
+                                    .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                                    .foregroundStyle(selected ? palette.primaryText : palette.secondaryText)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 2)
+                        }
+                        .buttonStyle(TactileButtonStyle(pressedScale: 0.95))
+                        .accessibilityLabel("\(choice.title) app icon")
+                    }
+                }
+                .padding(.vertical, 8)
+            } footer: {
+                Text("All 9 icons support Light, Dark, and iOS Home Screen Tinted styles.")
+            }
+        }
+        .navigationTitle("App Icon")
+        #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+        #endif
             .onAppear {
                 env.settings.appIcon = PlatformAppIcon.currentIcon
             }
@@ -406,7 +437,7 @@ private struct AppearanceSettingsView: View {
 
     private func fallbackIconTile(for choice: AppSettings.AppIconChoice) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(choice == .occupiedStall ? Color(hex: 0x1B1D23) : Color(hex: 0xFF6600))
             Image(
                 systemName: choice == .classicY ? "y.square" :
