@@ -35,6 +35,7 @@ public final class ThreadViewModel {
     public var editTarget: HNItem?
 
     private var previouslySeenIDs: Set<Int>?
+    @ObservationIgnored private var hasRecordedThreadOpen = false
 
     public init(story: HNItem) {
         itemID = story.id
@@ -73,6 +74,13 @@ public final class ThreadViewModel {
         do {
             let loaded = try await env.repository.loadThread(itemID: itemID, forceRefresh: forceRefresh)
             applyLoadedStory(loaded, defaultMaxDepth: defaultMaxDepth)
+            if !hasRecordedThreadOpen {
+                hasRecordedThreadOpen = true
+                let rows = engine?.allRows ?? []
+                let commentCount = max(rows.count, loaded.descendants)
+                let maxDepth = rows.map { $0.depth + 1 }.max() ?? 0
+                env.recordThreadOpened(commentCount: commentCount, maxDepth: maxDepth)
+            }
             if let ids = engine?.allCommentIDs {
                 env.markRead(loaded, seenCommentIDs: ids)
             }
@@ -92,10 +100,15 @@ public final class ThreadViewModel {
         isRefreshing = false
     }
 
-    public func toggleCollapse(_ id: Int, haptics: Bool) {
+    public func toggleCollapse(_ id: Int, haptics: Bool, env: AppEnvironment? = nil) {
         guard var current = engine else { return }
+        let wasCollapsed = current.isCollapsed(id)
         PlatformHaptics.selection(enabled: haptics)
         current.toggleCollapse(id)
+        if !wasCollapsed {
+            let skipped = current.allRows.first(where: { $0.id == id })?.descendantCount ?? 0
+            env?.recordCommentsCollapsed(count: 1, skippedDescendants: skipped)
+        }
         syncEngine(current)
     }
 
@@ -112,18 +125,32 @@ public final class ThreadViewModel {
         syncEngine(current)
     }
 
-    public func collapseAllRoots(haptics: Bool) {
+    public func collapseAllRoots(haptics: Bool, env: AppEnvironment? = nil) {
         guard var current = engine else { return }
+        let newlyCollapsedRoots = current.allRows.filter {
+            $0.depth == 0 && !current.isCollapsed($0.id)
+        }
         PlatformHaptics.light(enabled: haptics)
         current.collapseAllRoots()
+        if !newlyCollapsedRoots.isEmpty {
+            let skipped = newlyCollapsedRoots.reduce(0) { $0 + $1.descendantCount }
+            env?.recordCommentsCollapsed(count: newlyCollapsedRoots.count, skippedDescendants: skipped)
+        }
         syncEngine(current)
     }
 
     @discardableResult
-    public func collapseToTop(for id: Int, haptics: Bool) -> Int? {
+    public func collapseToTop(for id: Int, haptics: Bool, env: AppEnvironment? = nil) -> Int? {
         guard var current = engine else { return nil }
+        let targetRoot = current.allRows
+            .first(where: { $0.id == id })
+            .flatMap { row in current.allRows.first(where: { $0.id == row.rootID }) }
+        let wasCollapsed = targetRoot.map { current.isCollapsed($0.id) } ?? true
         PlatformHaptics.medium(enabled: haptics)
         let rootID = current.collapseToTop(for: id)
+        if !wasCollapsed, let targetRoot {
+            env?.recordCommentsCollapsed(count: 1, skippedDescendants: targetRoot.descendantCount)
+        }
         syncEngine(current)
         return rootID
     }

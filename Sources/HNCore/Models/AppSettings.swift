@@ -587,23 +587,26 @@ public struct AppSettings: Codable, Sendable, Equatable {
     }
 }
 
-/// Exportable backup bundle for bookmarks and settings (also supports importing plain Hacker News item ID
-/// arrays).
+/// Exportable backup bundle for bookmarks, settings, and usage stats (also supports importing plain
+/// Hacker News item ID arrays).
 public struct ToiletHackerBackup: Codable, Sendable, Equatable {
     public let version: Int
     public let exportedAt: Date
     public let settings: AppSettings
     public let savedItemIDs: [Int]
+    public let usageStats: UsageStats?
 
     public init(
         version: Int = 1,
         exportedAt: Date = Date(),
         settings: AppSettings,
-        savedItemIDs: [Int]
+        savedItemIDs: [Int],
+        usageStats: UsageStats? = nil
     ) {
         self.version = version
         self.exportedAt = exportedAt
         self.settings = settings
         self.savedItemIDs = savedItemIDs
+        self.usageStats = usageStats
     }
 }

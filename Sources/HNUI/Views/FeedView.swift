@@ -103,6 +103,9 @@ public struct FeedView: View {
                     env.deepLinkedFeed = nil
                     Task { await viewModel.switchFeed(to: newFeed, using: env) }
                 }
+                .onChange(of: env.settings.storyLayoutStyle) { _, _ in
+                    viewModel.preloadVisibleWindow(using: env)
+                }
         }
     }
 
@@ -226,6 +229,7 @@ public struct FeedView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(palette.background)
                 .onAppear {
+                    viewModel.noteItemAppeared(at: index, in: filterResult.visible, using: env)
                     if !env.settings.disableInfiniteScroll,
                        index >= filterResult.visible.count - 5
                     {
@@ -246,7 +250,11 @@ public struct FeedView: View {
         .scrollContentBackground(.hidden)
         .scrollIndicators(env.settings.hideScrollIndicators ? .hidden : .visible)
         .background(palette.background)
+        .trackScrollDistance { delta in
+            env.addScrollDistance(points: delta)
+        }
         .refreshable {
+            env.recordFeedRefresh()
             await viewModel.refresh(using: env, forceRefresh: true)
         }
     }

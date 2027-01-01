@@ -42,6 +42,7 @@ public enum AuthSheetMode: String, CaseIterable, Sendable, Identifiable {
 public final class AppEnvironment {
     public let repository: HNRepository
     public let cloudSync: CloudSettingsSync
+    public let cloudStatsSync: CloudUsageStatsSync
 
     /// Settings & Theme
     public var settings: AppSettings {
@@ -79,6 +80,9 @@ public final class AppEnvironment {
     public var drafts: [SQLiteStore.Draft] = []
     public var cacheBytes: Int64 = 0
 
+    /// Gamified local & synced usage stats
+    public private(set) var usageStats = UsageStats()
+
     // Global presentation state
     public var presentedURL: IdentifiableURL?
     public var isPresentingAuth = false
@@ -92,14 +96,20 @@ public final class AppEnvironment {
     private var isApplyingExternalSettings = false
     @ObservationIgnored
     private nonisolated(unsafe) var cloudObserverTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingScrollPoints: Double = 0
+    @ObservationIgnored private var scrollFlushTask: Task<Void, Never>?
+    @ObservationIgnored private var statsPersistTask: Task<Void, Never>?
+    @ObservationIgnored private var lastCloudStatsPushAt: Date = .distantPast
 
     public init(
         repository: HNRepository,
         initialSettings: AppSettings = AppSettings(),
-        cloudSync: CloudSettingsSync = CloudSettingsSync()
+        cloudSync: CloudSettingsSync = CloudSettingsSync(),
+        cloudStatsSync: CloudUsageStatsSync = CloudUsageStatsSync()
     ) {
         self.repository = repository
         self.cloudSync = cloudSync
+        self.cloudStatsSync = cloudStatsSync
         settings = initialSettings
     }
 
@@ -111,6 +121,7 @@ public final class AppEnvironment {
     public func bootstrap() async {
         let store = repository.store
         async let loadedRecord = store.loadSavedSettingsRecord()
+        async let loadedStatsRecord = store.loadSavedUsageStatsRecord()
         async let loadedSession = repository.currentSession()
         async let loadedRead = store.loadReadItemIDs()
         async let loadedUpvoted = store.loadItemIDs(withFlag: "upvoted")
@@ -121,10 +132,15 @@ public final class AppEnvironment {
         async let loadedDisk = store.approximateDiskUsageBytes()
 
         let localRecord = await loadedRecord
+        let localStatsRecord = await loadedStatsRecord
         isApplyingExternalSettings = true
         settings = localRecord?.settings ?? AppSettings()
         isApplyingExternalSettings = false
         PlatformScreenAwake.setKeepAwake(settings.keepScreenAwake)
+
+        if let localStatsRecord {
+            usageStats = localStatsRecord.stats
+        }
 
         session = await loadedSession
         readIDs = await loadedRead
@@ -137,8 +153,13 @@ public final class AppEnvironment {
         cacheBytes = await loadedDisk
 
         if settings.syncSettingsToiCloud {
-            await syncSettingsWithiCloud(showFeedback: false, preloadedLocalRecord: localRecord)
+            await syncSettingsWithiCloud(
+                showFeedback: false,
+                preloadedLocalRecord: localRecord,
+                preloadedLocalStats: localStatsRecord?.stats
+            )
         }
+        recordAppActive()
         startCloudChangeObserverIfNeeded()
 
         if let username = session?.username {
@@ -146,10 +167,11 @@ public final class AppEnvironment {
         }
     }
 
-    /// Syncs `AppSettings` with iCloud Key-Value Storage using last-write-wins timestamp resolution.
+    /// Syncs `AppSettings` and `UsageStats` with iCloud Key-Value Storage.
     public func syncSettingsWithiCloud(
         showFeedback: Bool = false,
-        preloadedLocalRecord: (settings: AppSettings, updatedAt: Date)? = nil
+        preloadedLocalRecord: (settings: AppSettings, updatedAt: Date)? = nil,
+        preloadedLocalStats: UsageStats? = nil
     ) async {
         guard !isSyncingCloud else { return }
         isSyncingCloud = true
@@ -225,6 +247,40 @@ public final class AppEnvironment {
                 }
             }
         }
+
+        await syncUsageStatsWithiCloud(preloadedLocalStats: preloadedLocalStats)
+    }
+
+    public func syncUsageStatsWithiCloud(preloadedLocalStats: UsageStats? = nil) async {
+        if pendingScrollPoints > 0 {
+            usageStats.scrolledPoints += pendingScrollPoints
+            pendingScrollPoints = 0
+        }
+        let localStats: UsageStats? = if let preloadedLocalStats {
+            preloadedLocalStats
+        } else if usageStats.hasAnyActivity || usageStats.resetAt != nil {
+            usageStats
+        } else {
+            await repository.store.loadSavedUsageStatsRecord()?.stats
+        }
+        let cloudStats = cloudStatsSync.pull()?.stats
+
+        switch CloudUsageStatsSync.resolve(local: localStats, cloud: cloudStats) {
+        case let .applyMerged(merged, shouldPushToCloud):
+            usageStats = merged
+            let now = Date()
+            try? await repository.store.saveUsageStats(merged, updatedAt: now)
+            if shouldPushToCloud, cloudStatsSync.push(merged, updatedAt: now) {
+                lastCloudStatsPushAt = now
+            }
+        case let .pushLocal(localOnly):
+            let now = Date()
+            if cloudStatsSync.push(localOnly, updatedAt: now) {
+                lastCloudStatsPushAt = now
+            }
+        case .upToDate:
+            break
+        }
     }
 
     private func startCloudChangeObserverIfNeeded() {
@@ -270,6 +326,10 @@ public final class AppEnvironment {
     }
 
     public func openArticleURL(_ url: URL) {
+        usageStats.articlesOpened += 1
+        usageStats.recordActivity()
+        scheduleStatsPersist()
+
         let finalURL = settings.stripTrackingParameters ? HNURLUtilities.sanitized(url) : url
         if settings.hapticLevel == .full {
             PlatformHaptics.selection(enabled: true)
@@ -311,10 +371,148 @@ public final class AppEnvironment {
         }
     }
 
+    // MARK: - Usage Stats Tracking
+
+    /// Accumulates scroll travel points without mutating `@Observable` state per frame.
+    public func addScrollDistance(points: Double) {
+        guard points.isFinite, points > 0 else { return }
+        pendingScrollPoints += min(points, 400)
+        guard scrollFlushTask == nil else { return }
+        scrollFlushTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard !Task.isCancelled, let self else { return }
+            scrollFlushTask = nil
+            flushUsageStats(syncToCloud: false)
+        }
+    }
+
+    /// Flushes buffered scroll points into `usageStats`, persists to SQLite, and optionally pushes to iCloud.
+    public func flushUsageStats(syncToCloud: Bool = false) {
+        scrollFlushTask?.cancel()
+        scrollFlushTask = nil
+        statsPersistTask?.cancel()
+        statsPersistTask = nil
+
+        if pendingScrollPoints > 0 {
+            usageStats.scrolledPoints += pendingScrollPoints
+            pendingScrollPoints = 0
+            usageStats.recordActivity()
+        }
+
+        let snapshot = usageStats
+        let now = Date()
+        Task {
+            try? await repository.store.saveUsageStats(snapshot, updatedAt: now)
+        }
+        if settings.syncSettingsToiCloud,
+           syncToCloud || now.timeIntervalSince(lastCloudStatsPushAt) >= 30,
+           cloudStatsSync.push(snapshot, updatedAt: now)
+        {
+            lastCloudStatsPushAt = now
+        }
+    }
+
+    public func recordAppActive() {
+        let before = usageStats
+        usageStats.recordActivity()
+        if usageStats != before {
+            scheduleStatsPersist()
+        }
+    }
+
+    public func resetUsageStats() {
+        scrollFlushTask?.cancel()
+        scrollFlushTask = nil
+        statsPersistTask?.cancel()
+        statsPersistTask = nil
+        pendingScrollPoints = 0
+
+        let now = Date()
+        let fresh = UsageStats(firstUsedAt: now, resetAt: now)
+        usageStats = fresh
+        Task {
+            try? await repository.store.saveUsageStats(fresh, updatedAt: now)
+        }
+        if settings.syncSettingsToiCloud, cloudStatsSync.push(fresh, updatedAt: now) {
+            lastCloudStatsPushAt = now
+        }
+        PlatformHaptics.success(enabled: settings.hapticsEnabled)
+        showToast("Usage stats reset", systemImage: "arrow.counterclockwise", style: .info)
+    }
+
+    public func recordThreadOpened(commentCount: Int, maxDepth: Int) {
+        usageStats.threadsOpened += 1
+        if commentCount > usageStats.largestThreadComments {
+            usageStats.largestThreadComments = commentCount
+        }
+        if maxDepth > usageStats.deepestThreadDepth {
+            usageStats.deepestThreadDepth = maxDepth
+        }
+        usageStats.recordActivity()
+        scheduleStatsPersist()
+    }
+
+    public func recordCommentsCollapsed(count: Int, skippedDescendants: Int) {
+        guard count > 0 else { return }
+        usageStats.commentsCollapsed += count
+        usageStats.commentsSkippedByCollapse += max(0, skippedDescendants)
+        usageStats.recordActivity()
+        scheduleStatsPersist()
+    }
+
+    public func recordCommentPosted() {
+        usageStats.commentsPosted += 1
+        usageStats.recordActivity()
+        scheduleStatsPersist()
+    }
+
+    public func recordStorySubmitted() {
+        usageStats.storiesSubmitted += 1
+        usageStats.recordActivity()
+        scheduleStatsPersist()
+    }
+
+    public func recordSearchExecuted() {
+        usageStats.searchesRun += 1
+        usageStats.recordActivity()
+        scheduleStatsPersist()
+    }
+
+    public func recordFeedRefresh() {
+        usageStats.feedRefreshes += 1
+        usageStats.recordActivity()
+        scheduleStatsPersist()
+    }
+
+    private func scheduleStatsPersist() {
+        statsPersistTask?.cancel()
+        statsPersistTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, let self else { return }
+            statsPersistTask = nil
+            let snapshot = usageStats
+            let now = Date()
+            try? await repository.store.saveUsageStats(snapshot, updatedAt: now)
+            if settings.syncSettingsToiCloud,
+               now.timeIntervalSince(lastCloudStatsPushAt) >= 30
+            {
+                if cloudStatsSync.push(snapshot, updatedAt: now) {
+                    lastCloudStatsPushAt = now
+                }
+            }
+        }
+    }
+
     // MARK: - Optimistic User Actions
 
     public func markRead(_ item: HNItem, seenCommentIDs: Set<Int>? = nil) {
+        let isNewRead = !readIDs.contains(item.id)
         readIDs.insert(item.id)
+        if isNewRead {
+            usageStats.storiesRead += 1
+            usageStats.recordActivity()
+            scheduleStatsPersist()
+        }
         Task {
             try? await repository.store.markRead(item, seenCommentIDs: seenCommentIDs)
             readHistory = await repository.store.loadReadHistory(limit: 100)
@@ -340,6 +538,11 @@ public final class AppEnvironment {
 
         do {
             try await repository.vote(itemID: item.id, upvote: willUpvote)
+            if willUpvote {
+                usageStats.upvotesGiven += 1
+                usageStats.recordActivity()
+                scheduleStatsPersist()
+            }
             showToast(
                 willUpvote ? "Upvoted" : "Removed upvote",
                 systemImage: "arrow.up.circle.fill",
@@ -363,6 +566,9 @@ public final class AppEnvironment {
 
         if willSave {
             bookmarkedIDs.insert(item.id)
+            usageStats.bookmarksSaved += 1
+            usageStats.recordActivity()
+            scheduleStatsPersist()
         } else {
             bookmarkedIDs.remove(item.id)
         }
@@ -389,7 +595,13 @@ public final class AppEnvironment {
     }
 
     public func hideItem(_ item: HNItem) {
+        let isNewlyHidden = !hiddenIDs.contains(item.id)
         hiddenIDs.insert(item.id)
+        if isNewlyHidden {
+            usageStats.storiesHidden += 1
+            usageStats.recordActivity()
+            scheduleStatsPersist()
+        }
         PlatformHaptics.light(enabled: settings.hapticsEnabled)
         Task {
             try? await repository.store.setItemFlag("hidden", itemID: item.id, enabled: true)
@@ -449,10 +661,19 @@ public final class AppEnvironment {
     @discardableResult
     public func importBackupData(_ data: Data) async -> Bool {
         do {
-            let parsed = try SQLiteStore.parseImportJSON(data)
+            let parsed = try SQLiteStore.parseImportBundle(data)
             let restoredSettings = parsed.settings != nil
             if let importedSettings = parsed.settings {
                 settings = importedSettings
+            }
+            if let importedStats = parsed.usageStats {
+                let merged = UsageStats.merged(usageStats, importedStats)
+                usageStats = merged
+                let now = Date()
+                try? await repository.store.saveUsageStats(merged, updatedAt: now)
+                if settings.syncSettingsToiCloud, cloudStatsSync.push(merged, updatedAt: now) {
+                    lastCloudStatsPushAt = now
+                }
             }
             if !parsed.itemIDs.isEmpty {
                 let fetched = await repository.fetchItems(ids: parsed.itemIDs)

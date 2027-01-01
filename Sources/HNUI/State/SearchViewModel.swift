@@ -79,6 +79,7 @@ public final class SearchViewModel {
             let response = try await env.repository.search(query)
             if page == 0 {
                 results = response.items
+                env.recordSearchExecuted()
             } else {
                 let existing = Set(results.map(\.id))
                 results.append(contentsOf: response.items.filter { !existing.contains($0.id) })

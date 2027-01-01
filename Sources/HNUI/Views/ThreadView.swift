@@ -240,7 +240,7 @@ public struct ThreadView: View {
                                 Divider()
                             }
                             Button {
-                                viewModel.collapseAllRoots(haptics: env.settings.hapticsEnabled)
+                                viewModel.collapseAllRoots(haptics: env.settings.hapticsEnabled, env: env)
                             } label: {
                                 Label(
                                     "Collapse All Threads",
@@ -375,7 +375,8 @@ public struct ThreadView: View {
                                 ) {
                                     viewModel.toggleCollapse(
                                         row.id,
-                                        haptics: env.settings.hapticLevel == .full
+                                        haptics: env.settings.hapticLevel == .full,
+                                        env: env
                                     )
                                 }
                             },
@@ -469,6 +470,9 @@ public struct ThreadView: View {
         .scrollContentBackground(.hidden)
         .scrollIndicators(env.settings.hideScrollIndicators ? .hidden : .visible)
         .background(palette.background)
+        .trackScrollDistance { delta in
+            env.addScrollDistance(points: delta)
+        }
         .refreshable {
             await viewModel.load(using: env, forceRefresh: true)
         }
@@ -525,7 +529,11 @@ public struct ThreadView: View {
 
     private func performCollapseToTop(rowID: Int, proxy: ScrollViewProxy) {
         withAnimation(HNMotion.adaptive(HNMotion.collapse, reduceMotion: reduceMotion)) {
-            if let rootID = viewModel.collapseToTop(for: rowID, haptics: env.settings.hapticsEnabled) {
+            if let rootID = viewModel.collapseToTop(
+                for: rowID,
+                haptics: env.settings.hapticsEnabled,
+                env: env
+            ) {
                 viewModel.currentTopVisibleCommentID = rootID
                 proxy.scrollTo(rootID, anchor: .top)
             }

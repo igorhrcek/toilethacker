@@ -102,3 +102,71 @@ public struct CloudSettingsSync: Sendable {
         }
     }
 }
+
+/// Versioned payload stored in iCloud Key-Value Storage for cross-device usage stats sync.
+public struct CloudUsageStatsPayload: Codable, Sendable, Equatable {
+    public let version: Int
+    public let updatedAt: Date
+    public let stats: UsageStats
+
+    public init(version: Int = 1, updatedAt: Date = Date(), stats: UsageStats) {
+        self.version = version
+        self.updatedAt = updatedAt
+        self.stats = stats
+    }
+}
+
+/// Coordinates automatic iCloud Key-Value Store backup and CRDT merge for `UsageStats`.
+public struct CloudUsageStatsSync: Sendable {
+    public static let storageKey = "com.toilethacker.usage_stats.v1"
+
+    public let backing: any CloudKeyValueBacking
+
+    public init(backing: any CloudKeyValueBacking = UbiquitousCloudKeyValueBacking()) {
+        self.backing = backing
+    }
+
+    public func pull() -> CloudUsageStatsPayload? {
+        backing.synchronize()
+        guard let data = backing.data(forKey: Self.storageKey) else { return nil }
+        return try? JSONDecoder().decode(CloudUsageStatsPayload.self, from: data)
+    }
+
+    @discardableResult
+    public func push(_ stats: UsageStats, updatedAt: Date = Date()) -> Bool {
+        let payload = CloudUsageStatsPayload(updatedAt: updatedAt, stats: stats)
+        guard let data = try? JSONEncoder().encode(payload) else { return false }
+        backing.set(data, forKey: Self.storageKey)
+        return backing.synchronize()
+    }
+
+    public enum StatsSyncResolution: Equatable, Sendable {
+        case applyMerged(UsageStats, shouldPushToCloud: Bool)
+        case pushLocal(UsageStats)
+        case upToDate
+    }
+
+    /// Resolves local vs. cloud usage stats via monotonic CRDT merge (respecting resets).
+    public static func resolve(
+        local: UsageStats?,
+        cloud: UsageStats?
+    ) -> StatsSyncResolution {
+        switch (local, cloud) {
+        case (nil, nil):
+            return .upToDate
+        case (nil, let cloudStats?):
+            return .applyMerged(cloudStats, shouldPushToCloud: false)
+        case (let localStats?, nil):
+            return .pushLocal(localStats)
+        case let (localStats?, cloudStats?):
+            if localStats == cloudStats {
+                return .upToDate
+            }
+            let merged = UsageStats.merged(localStats, cloudStats)
+            if merged == localStats {
+                return .pushLocal(localStats)
+            }
+            return .applyMerged(merged, shouldPushToCloud: merged != cloudStats)
+        }
+    }
+}

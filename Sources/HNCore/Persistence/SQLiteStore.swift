@@ -461,35 +461,104 @@ public actor SQLiteStore {
         loadSavedSettingsRecord()?.settings ?? AppSettings()
     }
 
-    /// Exports settings and saved bookmark IDs as formatted JSON.
+    // MARK: - Usage Stats
+
+    public func saveUsageStats(_ stats: UsageStats, updatedAt: Date = Date()) throws {
+        let data = try encoder.encode(stats)
+        let timestampData = Data(String(updatedAt.timeIntervalSince1970).utf8)
+        try executeStatement("INSERT OR REPLACE INTO app_kv (key, value) VALUES ('usage_stats', ?);") { stmt in
+            bindBlob(stmt, index: 1, data: data)
+        }
+        try executeStatement(
+            "INSERT OR REPLACE INTO app_kv (key, value) VALUES ('usage_stats_updated_at', ?);"
+        ) { stmt in
+            bindBlob(stmt, index: 1, data: timestampData)
+        }
+    }
+
+    /// Loads saved usage stats and their last-updated timestamp, or `nil` if never persisted.
+    public func loadSavedUsageStatsRecord() -> (stats: UsageStats, updatedAt: Date)? {
+        var decodedStats: UsageStats?
+        _ = try? queryStatement("SELECT value FROM app_kv WHERE key = 'usage_stats';") { _ in
+        } onRow: { stmt in
+            if let data = readBlob(stmt, column: 0),
+               let decoded = try? decoder.decode(UsageStats.self, from: data)
+            {
+                decodedStats = decoded
+            }
+        }
+        guard let decodedStats else { return nil }
+
+        var timestamp: Date = .distantPast
+        _ = try? queryStatement(
+            "SELECT value FROM app_kv WHERE key = 'usage_stats_updated_at';"
+        ) { _ in } onRow: { stmt in
+            if let data = readBlob(stmt, column: 0),
+               let raw = String(data: data, encoding: .utf8),
+               let seconds = TimeInterval(raw)
+            {
+                timestamp = Date(timeIntervalSince1970: seconds)
+            }
+        }
+        return (decodedStats, timestamp)
+    }
+
+    public func loadUsageStats() -> UsageStats {
+        loadSavedUsageStatsRecord()?.stats ?? UsageStats()
+    }
+
+    /// Exports settings, saved bookmark IDs, and usage stats as formatted JSON.
     public func exportBackupJSON() throws -> Data {
         let settings = loadSettings()
         let savedIDs = loadBookmarks().map(\.item.id)
-        let bundle = ToiletHackerBackup(settings: settings, savedItemIDs: savedIDs)
+        let stats = loadUsageStats()
+        let bundle = ToiletHackerBackup(settings: settings, savedItemIDs: savedIDs, usageStats: stats)
         let pretty = JSONEncoder()
         pretty.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try pretty.encode(bundle)
+    }
+
+    public struct ImportedBackup: Sendable, Equatable {
+        public let settings: AppSettings?
+        public let itemIDs: [Int]
+        public let usageStats: UsageStats?
+
+        public init(settings: AppSettings?, itemIDs: [Int], usageStats: UsageStats?) {
+            self.settings = settings
+            self.itemIDs = itemIDs
+            self.usageStats = usageStats
+        }
+    }
+
+    /// Parses either a `ToiletHackerBackup` JSON file or a raw `[Int]` array of Hacker News item IDs.
+    public nonisolated static func parseImportBundle(_ data: Data) throws -> ImportedBackup {
+        let decoder = JSONDecoder()
+        if let bundle = try? decoder.decode(ToiletHackerBackup.self, from: data) {
+            return ImportedBackup(
+                settings: bundle.settings,
+                itemIDs: bundle.savedItemIDs,
+                usageStats: bundle.usageStats
+            )
+        }
+        if let ids = try? decoder.decode([Int].self, from: data) {
+            return ImportedBackup(settings: nil, itemIDs: ids, usageStats: nil)
+        }
+        if let strings = try? decoder.decode([String].self, from: data) {
+            let ids = strings.compactMap(Int.init)
+            if !ids.isEmpty {
+                return ImportedBackup(settings: nil, itemIDs: ids, usageStats: nil)
+            }
+        }
+        throw HNError
+            .decodingFailure("Expected a Toilet Hacker backup JSON or an array of Hacker News item IDs.")
     }
 
     /// Parses either a `ToiletHackerBackup` JSON file or a raw `[Int]` array of Hacker News item IDs.
     public nonisolated static func parseImportJSON(_ data: Data) throws
         -> (settings: AppSettings?, itemIDs: [Int])
     {
-        let decoder = JSONDecoder()
-        if let bundle = try? decoder.decode(ToiletHackerBackup.self, from: data) {
-            return (bundle.settings, bundle.savedItemIDs)
-        }
-        if let ids = try? decoder.decode([Int].self, from: data) {
-            return (nil, ids)
-        }
-        if let strings = try? decoder.decode([String].self, from: data) {
-            let ids = strings.compactMap(Int.init)
-            if !ids.isEmpty {
-                return (nil, ids)
-            }
-        }
-        throw HNError
-            .decodingFailure("Expected a Toilet Hacker backup JSON or an array of Hacker News item IDs.")
+        let parsed = try parseImportBundle(data)
+        return (parsed.settings, parsed.itemIDs)
     }
 
     // MARK: - Cache Maintenance

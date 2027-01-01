@@ -262,6 +262,7 @@ public struct ComposeCommentView: View {
             switch mode {
             case let .reply(parent):
                 try await env.repository.postComment(parentID: parent.id, text: text)
+                env.recordCommentPosted()
                 try? await env.repository.store.deleteDraft(key: draftKey)
                 await env.refreshDrafts()
                 PlatformHaptics.success(enabled: env.settings.hapticsEnabled)

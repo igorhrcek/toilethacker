@@ -6,6 +6,7 @@ import SwiftUI
 public struct RootTabView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.colorScheme) private var systemColorScheme
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var selectedTab = 0
 
@@ -105,6 +106,16 @@ public struct RootTabView: View {
                             Button("Close") { env.deepLinkedStoryID = nil }
                         }
                     }
+            }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            switch newPhase {
+            case .active:
+                env.recordAppActive()
+            case .inactive, .background:
+                env.flushUsageStats(syncToCloud: true)
+            @unknown default:
+                break
             }
         }
         .task {

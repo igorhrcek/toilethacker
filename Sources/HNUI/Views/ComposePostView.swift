@@ -174,6 +174,7 @@ public struct ComposePostView: View {
                 urlString: postKind == .link ? urlString : nil,
                 text: postKind == .text ? bodyText : nil
             )
+            env.recordStorySubmitted()
             try? await env.repository.store.deleteDraft(key: Self.draftKey)
             await env.refreshDrafts()
             PlatformHaptics.success(enabled: env.settings.hapticsEnabled)

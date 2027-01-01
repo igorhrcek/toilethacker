@@ -361,6 +361,9 @@ public struct SearchView: View {
             .listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 1)
             .scrollContentBackground(.hidden)
+            .trackScrollDistance { delta in
+                env.addScrollDistance(points: delta)
+            }
         }
     }
 

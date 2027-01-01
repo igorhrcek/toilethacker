@@ -33,6 +33,10 @@ public struct UserProfileView: View {
         return active.lowercased() == signedIn.lowercased()
     }
 
+    private var showsLocalUsageStats: Bool {
+        !isSheet && (username == nil || isOwnProfile)
+    }
+
     private var availableSections: [HNRepository.UserActivityKind] {
         HNRepository.UserActivityKind.allCases.filter { kind in
             !kind.requiresOwnAccount || isOwnProfile
@@ -57,39 +61,42 @@ public struct UserProfileView: View {
                 }
             }
             .background(palette.background)
-            .navigationTitle(isSheet ? (activeUsername ?? "Profile") : "")
+            .navigationTitle(
+                isSheet ? (activeUsername ?? "Profile") :
+                    (activeUsername == nil ? "Profile" : "")
+            )
             #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.inline)
             #endif
-                .toolbar {
-                    if isSheet {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { dismiss() }
-                        }
-                    } else if isOwnProfile {
-                        ToolbarItem(placement: .primaryAction) {
-                            Menu {
-                                Button {
-                                    Task { await loadProfile() }
-                                } label: {
-                                    Label("Refresh Profile", systemImage: "arrow.clockwise")
-                                }
-                                Divider()
-                                Button(role: .destructive) {
-                                    Task { await env.signOut() }
-                                } label: {
-                                    Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
-                                }
+            .toolbar {
+                if isSheet {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                } else if isOwnProfile {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            Button {
+                                Task { await loadProfile() }
                             } label: {
-                                Image(systemName: "ellipsis.circle")
-                                    .foregroundStyle(palette.primaryText)
+                                Label("Refresh Profile", systemImage: "arrow.clockwise")
                             }
+                            Divider()
+                            Button(role: .destructive) {
+                                Task { await env.signOut() }
+                            } label: {
+                                Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                                .foregroundStyle(palette.primaryText)
                         }
                     }
                 }
-                .task(id: activeUsername) {
-                    await loadProfile()
-                }
+            }
+            .task(id: activeUsername) {
+                await loadProfile()
+            }
         }
         .tint(palette.accent)
     }
@@ -163,6 +170,20 @@ public struct UserProfileView: View {
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
 
+            if showsLocalUsageStats {
+                Section {
+                    NavigationLink {
+                        UsageStatsView()
+                    } label: {
+                        UsageStatsSummaryCard(stats: env.usageStats, palette: palette)
+                    }
+                    .listRowBackground(palette.surface)
+                } header: {
+                    Text("Reading Stats")
+                        .foregroundStyle(palette.secondaryText)
+                }
+            }
+
             // All Hacker News profile activity lists
             Section {
                 ForEach(availableSections) { kind in
@@ -180,6 +201,12 @@ public struct UserProfileView: View {
                         }
                         .padding(.vertical, 4)
                     }
+                    .listRowBackground(palette.surface)
+                }
+            } header: {
+                if showsLocalUsageStats {
+                    Text("Hacker News")
+                        .foregroundStyle(palette.secondaryText)
                 }
             }
         }
@@ -190,70 +217,115 @@ public struct UserProfileView: View {
         #endif
         .scrollContentBackground(.hidden)
         .background(palette.background)
+        .onAppear {
+            if showsLocalUsageStats {
+                env.flushUsageStats()
+            }
+        }
         .refreshable {
             await loadProfile()
         }
     }
 
     private var signedOutLanding: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            ZStack {
-                Circle()
-                    .fill(palette.accent.opacity(0.16))
-                    .frame(width: 76, height: 76)
-                Image(systemName: "person.crop.circle")
-                    .font(.system(size: 36, weight: .medium))
-                    .foregroundStyle(palette.accent)
-            }
-            Text("Hacker News Account")
-                .font(.system(size: 21, weight: .bold))
-                .foregroundStyle(palette.primaryText)
-            Text(
-                "Sign in or create an account to view your karma, submissions, comments, favorites, upvoted items, and hidden stories."
-            )
-            .font(.system(size: 14))
-            .foregroundStyle(palette.secondaryText)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 32)
+        List {
+            Section {
+                VStack(spacing: 14) {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            Circle()
+                                .fill(palette.accent.opacity(0.16))
+                                .frame(width: 52, height: 52)
+                            Image(systemName: "person.crop.circle")
+                                .font(.system(size: 26, weight: .medium))
+                                .foregroundStyle(palette.accent)
+                        }
 
-            VStack(spacing: 10) {
-                Button {
-                    env.presentAuth(mode: .signIn)
-                } label: {
-                    Text("Sign In")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
-                        .foregroundStyle(.white)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(palette.accent)
-                        )
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Hacker News Account")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundStyle(palette.primaryText)
+                            Text("Sign in to upvote, reply, and view your karma and submissions.")
+                                .font(.system(size: 13))
+                                .foregroundStyle(palette.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    HStack(spacing: 10) {
+                        Button {
+                            env.presentAuth(mode: .signIn)
+                        } label: {
+                            Text("Sign In")
+                                .font(.system(size: 14.5, weight: .semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 11)
+                                .foregroundStyle(.white)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .fill(palette.accent)
+                                )
+                        }
+                        .buttonStyle(TactileButtonStyle())
+
+                        Button {
+                            env.presentAuth(mode: .signUp)
+                        } label: {
+                            Text("Create Account")
+                                .font(.system(size: 14.5, weight: .semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 11)
+                                .foregroundStyle(palette.primaryText)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .fill(palette.elevatedSurface)
+                                )
+                        }
+                        .buttonStyle(TactileButtonStyle())
+                    }
                 }
-                .buttonStyle(TactileButtonStyle())
-
-                Button {
-                    env.presentAuth(mode: .signUp)
-                } label: {
-                    Text("Create Account")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
-                        .foregroundStyle(palette.primaryText)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(palette.surface)
-                        )
-                }
-                .buttonStyle(TactileButtonStyle())
+                .padding(.vertical, 6)
+                .listRowBackground(palette.surface)
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 6)
 
-            Spacer()
+            if showsLocalUsageStats {
+                Section {
+                    NavigationLink {
+                        UsageStatsView()
+                    } label: {
+                        UsageStatsSummaryCard(
+                            stats: env.usageStats,
+                            palette: palette,
+                            showsQuickPills: false
+                        )
+                    }
+                    .listRowBackground(palette.surface)
+
+                    UsageStatsQuickTeaserGrid(stats: env.usageStats, palette: palette)
+                        .padding(.vertical, 4)
+                        .listRowBackground(palette.surface)
+                } header: {
+                    Text("Your Reading Stats")
+                        .foregroundStyle(palette.secondaryText)
+                } footer: {
+                    Text("Tracked locally on device - no Hacker News account required.")
+                        .foregroundStyle(palette.tertiaryText)
+                }
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        #else
+        .listStyle(.inset)
+        #endif
+        .scrollContentBackground(.hidden)
+        .background(palette.background)
+        .onAppear {
+            if showsLocalUsageStats {
+                env.flushUsageStats()
+            }
+        }
     }
 
     private func loadProfile() async {
