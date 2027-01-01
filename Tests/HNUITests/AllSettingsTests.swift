@@ -241,9 +241,18 @@ struct AllSettingsTests {
 
     // MARK: - 3. Full Codable Round-Trip of Every Setting
 
+    @Test func appIconChoicesExposeThreeIconsWithAlternateNames() {
+        let all = AppSettings.AppIconChoice.allCases
+        #expect(all == [.codeRoll, .occupiedStall, .classicY])
+        #expect(AppSettings.AppIconChoice.codeRoll.alternateIconName == nil)
+        #expect(AppSettings.AppIconChoice.occupiedStall.alternateIconName == "AppIconOccupiedStall")
+        #expect(AppSettings.AppIconChoice.classicY.alternateIconName == "AppIconClassicY")
+    }
+
     @Test func everySettingPersistsThroughSQLiteRoundTrip() async throws {
         let store = try SQLiteStore(path: ":memory:")
         var s = AppSettings()
+        s.appIcon = .occupiedStall
         s.theme = .paper
         s.mutedTextContrast = true
         s.accent = .custom

@@ -6,6 +6,39 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     // MARK: - 1. Appearance
 
+    public enum AppIconChoice: String, CaseIterable, Codable, Sendable, Identifiable {
+        case codeRoll
+        case occupiedStall
+        case classicY
+
+        public var id: String { rawValue }
+
+        public var title: String {
+            switch self {
+            case .codeRoll: "Code Roll"
+            case .occupiedStall: "Occupied Stall"
+            case .classicY: "Classic Y"
+            }
+        }
+
+        /// `nil` selects the primary `AppIcon` asset catalog icon.
+        public var alternateIconName: String? {
+            switch self {
+            case .codeRoll: nil
+            case .occupiedStall: "AppIconOccupiedStall"
+            case .classicY: "AppIconClassicY"
+            }
+        }
+
+        public var previewAssetName: String {
+            switch self {
+            case .codeRoll: "IconPreviewCodeRoll"
+            case .occupiedStall: "IconPreviewOccupiedStall"
+            case .classicY: "IconPreviewClassicY"
+            }
+        }
+    }
+
     public enum ThemeMode: String, CaseIterable, Codable, Sendable, Identifiable {
         case system
         case light
@@ -308,6 +341,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
     // MARK: - Stored Properties
 
     // Appearance
+    public var appIcon: AppIconChoice = .codeRoll
     public var theme: ThemeMode = .system
     public var mutedTextContrast: Bool = false
     public var accent: AccentPalette = .hnOrange
@@ -372,6 +406,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
     /// Backward-compatible decoding so previously persisted settings never break when new options are added.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        appIcon = try c.decodeIfPresent(AppIconChoice.self, forKey: .appIcon) ?? .codeRoll
         theme = try c.decodeIfPresent(ThemeMode.self, forKey: .theme) ?? .system
         mutedTextContrast = try c.decodeIfPresent(Bool.self, forKey: .mutedTextContrast) ?? false
         accent = try c.decodeIfPresent(AccentPalette.self, forKey: .accent) ?? .hnOrange

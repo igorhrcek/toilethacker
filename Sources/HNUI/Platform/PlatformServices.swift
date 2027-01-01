@@ -81,6 +81,27 @@ public enum PlatformWindowTint {
     }
 }
 
+/// Switches the iOS Home Screen app icon (supporting Light, Dark, and Tinted variants).
+@MainActor
+public enum PlatformAppIcon {
+    public static var currentIcon: AppSettings.AppIconChoice {
+        #if os(iOS)
+            let name = UIApplication.shared.alternateIconName
+            return AppSettings.AppIconChoice.allCases.first { $0.alternateIconName == name } ?? .codeRoll
+        #else
+            return .codeRoll
+        #endif
+    }
+
+    public static func apply(_ choice: AppSettings.AppIconChoice) async throws {
+        #if os(iOS)
+            guard UIApplication.shared.supportsAlternateIcons,
+                  UIApplication.shared.alternateIconName != choice.alternateIconName else { return }
+            try await UIApplication.shared.setAlternateIconName(choice.alternateIconName)
+        #endif
+    }
+}
+
 /// Clean cross-platform clipboard helper.
 @MainActor
 public enum PlatformClipboard {

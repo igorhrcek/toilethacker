@@ -240,6 +240,66 @@ private struct AppearanceSettingsView: View {
                 Toggle("Tint Site & Author Labels", isOn: $env.settings.tintMetadataAccent)
             }
 
+            Section {
+                HStack(spacing: 14) {
+                    ForEach(AppSettings.AppIconChoice.allCases) { choice in
+                        let selected = env.settings.appIcon == choice
+                        Button {
+                            PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
+                            env.settings.appIcon = choice
+                            Task {
+                                do {
+                                    try await PlatformAppIcon.apply(choice)
+                                } catch {
+                                    env.showToast(
+                                        error.localizedDescription,
+                                        systemImage: "exclamationmark.triangle",
+                                        style: .error
+                                    )
+                                }
+                            }
+                        } label: {
+                            VStack(spacing: 8) {
+                                ZStack(alignment: .bottomTrailing) {
+                                    appIconPreview(for: choice)
+                                        .frame(width: 64, height: 64)
+                                        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                                .strokeBorder(
+                                                    selected ? palette.accent : palette.separator,
+                                                    lineWidth: selected ? 2.5 : 0.75
+                                                )
+                                        }
+                                        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+
+                                    if selected {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.system(size: 18, weight: .semibold))
+                                            .foregroundStyle(palette.accent)
+                                            .background(Circle().fill(palette.background).padding(1))
+                                            .offset(x: 4, y: 4)
+                                    }
+                                }
+
+                                Text(choice.title)
+                                    .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                                    .foregroundStyle(selected ? palette.primaryText : palette.secondaryText)
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 4)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(choice.title) app icon")
+                    }
+                }
+            } header: {
+                Text("App Icon")
+            } footer: {
+                Text("All icons support Light, Dark, and iOS Home Screen Tinted styles.")
+            }
+
             Section("Typography & Layout") {
                 Picker("Typeface", selection: $env.settings.font) {
                     ForEach(AppSettings.FontChoice.allCases) { choice in
@@ -291,6 +351,37 @@ private struct AppearanceSettingsView: View {
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
+            .onAppear {
+                env.settings.appIcon = PlatformAppIcon.currentIcon
+            }
+    }
+
+    @ViewBuilder
+    private func appIconPreview(for choice: AppSettings.AppIconChoice) -> some View {
+        #if os(iOS)
+            if let uiImage = UIImage(named: choice.previewAssetName) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                fallbackIconTile(for: choice)
+            }
+        #else
+            fallbackIconTile(for: choice)
+        #endif
+    }
+
+    private func fallbackIconTile(for choice: AppSettings.AppIconChoice) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .fill(choice == .occupiedStall ? Color(hex: 0x1B1D23) : Color(hex: 0xFF6600))
+            Image(
+                systemName: choice == .classicY ? "y.square" :
+                    (choice == .occupiedStall ? "door.left.hand.closed" : "scroll.fill")
+            )
+            .font(.system(size: 26, weight: .semibold))
+            .foregroundStyle(.white)
+        }
     }
 }
 
