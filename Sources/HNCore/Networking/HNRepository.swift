@@ -16,6 +16,7 @@ public actor HNRepository {
     private var feedIDCache: [HNFeed: [Int]] = [:]
     private var itemMemoryCache: [Int: HNItem] = [:]
     private var threadMemoryCache: [Int: (item: HNItem, fetchedAt: Date)] = [:]
+    private var inFlightPrefetch: [Int: Task<HNItem?, Never>] = [:]
 
     public init(
         http: HTTPClientProtocol = URLSessionHTTPClient(),
@@ -122,7 +123,19 @@ public actor HNRepository {
         return (items, end < ids.count)
     }
 
-    // MARK: - Hybrid Ultra-Fast Thread Loader
+    // MARK: - Fastest-First Racing & Progressive Thread Loader
+
+    private enum SmallRaceResult: Sendable {
+        case firebaseTree(HNItem?)
+        case algolia(HNItem?)
+    }
+
+    private enum GeneralRaceResult: Sendable {
+        case web((comments: [HNItem], hasMorePages: Bool)?)
+        case algolia(HNItem?)
+        case firebase(HNItem?)
+        case firebaseSmallTree(HNItem?)
+    }
 
     /// Returns an immediately available cached thread from L1 memory or L2 SQLite (if any).
     public func cachedThread(itemID: Int) async -> HNItem? {
@@ -136,76 +149,467 @@ public actor HNRepository {
         return nil
     }
 
-    /// Loads a full story + comment tree using a hybrid parallel strategy:
-    /// 1. HN Web `/item?id=:id` fetches exact HN live comment ranking AND preserves `[flagged]` / `[deleted]`
-    ///    comments with all nested replies beneath them.
-    /// 2. Algolia `/items/:id` provides a fast fallback and supplemental pages for paginated mega-threads.
-    /// 3. Firebase `/item/:id.json` provides exact live story metadata, score, and comment counts.
-    public func loadThread(itemID: Int, forceRefresh: Bool = false) async throws -> HNItem {
-        if !forceRefresh,
-           let cached = threadMemoryCache[itemID],
-           Date().timeIntervalSince(cached.fetchedAt) < 20
-        {
-            return cached.item
-        }
-
-        async let webTask: (comments: [HNItem], hasMorePages: Bool)? =
-            try? await web.fetchWebThreadComments(itemID: itemID)
-        async let algoliaTask: HNItem? = try? await algolia.fetchThread(itemID: itemID)
-        async let firebaseTask: HNItem? = try? await firebase.fetchItem(id: itemID)
-
-        let webResult = await webTask
-        let algoliaItem = await algoliaTask
-        let firebaseItem = await firebaseTask
-
-        let merged: HNItem
-        if let webResult, !webResult.comments.isEmpty, let base = firebaseItem ?? algoliaItem {
-            var comments = webResult.comments
-            if webResult.hasMorePages, let algoliaItem {
-                let existingRootIDs = Set(comments.map(\.id))
-                for extraRoot in algoliaItem.children where !existingRootIDs.contains(extraRoot.id) {
-                    comments.append(extraRoot)
+    /// Streams progressive thread updates for instant first-comment paint and fast background reconciliation:
+    /// 1. Yields L1/L2 cached snapshots immediately (0ms). If L1 is <45s fresh, finishes immediately.
+    /// 2. Zero-comment stories confirm in 1 Firebase RTT (~150ms).
+    /// 3. Small threads (1-20 comments) race warm-connection recursive Firebase vs Algolia.
+    /// 4. Medium/large threads race cookie-free HN Web, Algolia, and Firebase, yielding whichever arrives
+    ///    first and cancelling redundant slow origins (e.g. cancelling Algolia when single-page Web wins).
+    /// 5. Persists to SQLite asynchronously so disk writes never delay UI paint.
+    public nonisolated func loadThreadStream(
+        itemID: Int,
+        knownStory: HNItem? = nil,
+        forceRefresh: Bool = false
+    ) -> AsyncThrowingStream<HNItem, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    try await self.runThreadStream(
+                        itemID: itemID,
+                        knownStory: knownStory,
+                        forceRefresh: forceRefresh,
+                        yield: { item in
+                            continuation.yield(item)
+                        }
+                    )
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
                 }
             }
-            let fb = firebaseItem
-            let alg = algoliaItem
-            merged = HNItem(
-                id: base.id,
-                kind: (fb?.kind != nil && fb?.kind != .unknown) ? fb!.kind : (alg?.kind ?? base.kind),
-                author: fb?.author ?? alg?.author ?? base.author,
-                time: fb?.time ?? alg?.time ?? base.time,
-                title: fb?.title ?? alg?.title ?? base.title,
-                text: fb?.text ?? alg?.text ?? base.text,
-                url: fb?.url ?? alg?.url ?? base.url,
-                score: max(fb?.score ?? 0, alg?.score ?? 0),
-                descendants: max(fb?.descendants ?? 0, alg?.descendants ?? 0),
-                parentID: fb?.parentID ?? alg?.parentID,
-                storyID: alg?.storyID ?? base.storyID,
-                kids: (fb?.kids.isEmpty == false) ? fb!.kids : (alg?.kids ?? []),
-                isDeleted: fb?.isDeleted ?? false,
-                isDead: fb?.isDead ?? false,
-                children: comments
+            continuation.onTermination = { _ in
+                task.cancel()
+            }
+        }
+    }
+
+    /// Loads a full story + comment tree, returning the final reconciled `HNItem`.
+    public func loadThread(
+        itemID: Int,
+        knownStory: HNItem? = nil,
+        forceRefresh: Bool = false
+    ) async throws -> HNItem {
+        var latest: HNItem?
+        for try await update in loadThreadStream(
+            itemID: itemID,
+            knownStory: knownStory,
+            forceRefresh: forceRefresh
+        ) {
+            latest = update
+        }
+        guard let latest else {
+            throw HNError.itemNotFound(itemID)
+        }
+        return latest
+    }
+
+    private func cacheAndPersistThread(_ item: HNItem) {
+        threadMemoryCache[item.id] = (item, Date())
+        let store = store
+        Task {
+            try? await store.saveThread(item)
+        }
+    }
+
+    private struct CachedThreadEntry: Sendable {
+        let item: HNItem
+        let fetchedAt: Date
+        let fromMemory: Bool
+    }
+
+    private func cachedThreadEntry(itemID: Int) async -> CachedThreadEntry? {
+        if let mem = threadMemoryCache[itemID] {
+            return CachedThreadEntry(item: mem.item, fetchedAt: mem.fetchedAt, fromMemory: true)
+        }
+        if let disk = await store.loadThread(itemID: itemID) {
+            threadMemoryCache[itemID] = (disk.item, disk.updatedAt)
+            return CachedThreadEntry(item: disk.item, fetchedAt: disk.updatedAt, fromMemory: false)
+        }
+        return nil
+    }
+
+    private func runThreadStream(
+        itemID: Int,
+        knownStory: HNItem?,
+        forceRefresh: Bool,
+        yield: @Sendable (HNItem) -> Void
+    ) async throws {
+        var didYieldAny = false
+        var lastYielded: HNItem?
+
+        func emit(_ item: HNItem) {
+            if lastYielded != item {
+                lastYielded = item
+                didYieldAny = true
+                yield(item)
+            }
+        }
+
+        // 1. Cache stage (0ms L1 / ~1ms L2 SQLite)
+        if !forceRefresh {
+            if let entry = await cachedThreadEntry(itemID: itemID) {
+                emit(entry.item)
+                if entry.fromMemory, Date().timeIntervalSince(entry.fetchedAt) < 45 {
+                    return
+                }
+            } else if let inflight = inFlightPrefetch[itemID], let prefetched = await inflight.value {
+                emit(prefetched)
+                return
+            }
+        }
+
+        guard !Task.isCancelled else { return }
+
+        // 2. Zero-comment fast path (1 RTT to warm Firebase)
+        if let story = knownStory, story.descendants == 0, story.kids.isEmpty,
+           let fresh = try? await firebase.fetchItem(
+               id: itemID,
+               timeoutInterval: 3.5,
+               priority: 1.0
+           )
+        {
+            if fresh.kids.isEmpty, fresh.descendants == 0 {
+                cacheAndPersistThread(fresh)
+                emit(fresh)
+                return
+            }
+            if fresh.descendants <= 20, !fresh.kids.isEmpty {
+                let result = await runSmallThreadRace(
+                    story: fresh,
+                    emit: emit,
+                    persist: cacheAndPersistThread
+                )
+                if result != nil { return }
+            }
+        }
+
+        // 3. Small-thread fast path (1-20 comments, kids already known from feed)
+        if let story = knownStory,
+           story.descendants > 0,
+           story.descendants <= 20,
+           !story.kids.isEmpty
+        {
+            let result = await runSmallThreadRace(
+                story: story,
+                emit: emit,
+                persist: cacheAndPersistThread
+            )
+            if result != nil { return }
+        }
+
+        // 4. General racing path (medium/large threads or deep-linked itemID with unknown story)
+        let web = web
+        let algolia = algolia
+        let firebase = firebase
+
+        var webResult: (comments: [HNItem], hasMorePages: Bool)?
+        var webSettled = false
+        var algoliaItem: HNItem?
+        var algoliaSettled = false
+        var firebaseItem: HNItem?
+        var firebaseSettled = false
+        var spawnedSmallTree = false
+        var yieldedFinal = false
+
+        await withTaskGroup(of: GeneralRaceResult.self) { group in
+            group.addTask(priority: .userInitiated) {
+                let res = try? await web.fetchWebThreadComments(
+                    itemID: itemID,
+                    timeoutInterval: 4.5,
+                    priority: 1.0
+                )
+                return .web(res)
+            }
+            group.addTask(priority: .userInitiated) {
+                let item = try? await algolia.fetchThread(
+                    itemID: itemID,
+                    timeoutInterval: 4.5,
+                    priority: 1.0
+                )
+                return .algolia(item)
+            }
+            group.addTask(priority: .userInitiated) {
+                let item = try? await firebase.fetchItem(
+                    id: itemID,
+                    timeoutInterval: 4.0,
+                    priority: 0.9
+                )
+                return .firebase(item)
+            }
+
+            while let next = await group.next() {
+                if Task.isCancelled {
+                    group.cancelAll()
+                    break
+                }
+
+                switch next {
+                case let .web(res):
+                    webSettled = true
+                    webResult = res
+                    if let res, !res.comments.isEmpty, let base = firebaseItem ?? algoliaItem ?? knownStory {
+                        let merged = Self.buildWebMergedItem(
+                            comments: res.comments,
+                            hasMorePages: res.hasMorePages,
+                            base: base,
+                            firebase: firebaseItem,
+                            algolia: algoliaItem
+                        )
+                        cacheAndPersistThread(merged)
+                        emit(merged)
+                        if !res.hasMorePages, firebaseItem != nil || knownStory != nil {
+                            yieldedFinal = true
+                            group.cancelAll()
+                            return
+                        }
+                    }
+
+                case let .algolia(item):
+                    algoliaSettled = true
+                    algoliaItem = item
+                    if let item {
+                        if let webResult, !webResult.comments.isEmpty {
+                            let merged = Self.buildWebMergedItem(
+                                comments: webResult.comments,
+                                hasMorePages: webResult.hasMorePages,
+                                base: firebaseItem ?? item,
+                                firebase: firebaseItem,
+                                algolia: item
+                            )
+                            cacheAndPersistThread(merged)
+                            emit(merged)
+                            if firebaseSettled || !webResult.hasMorePages {
+                                yieldedFinal = true
+                                group.cancelAll()
+                                return
+                            }
+                        } else {
+                            let base = firebaseItem ?? knownStory
+                            let preview = Self.mergeAlgoliaMetadata(algolia: item, with: base)
+                            cacheAndPersistThread(preview)
+                            emit(preview)
+                        }
+                    }
+
+                case let .firebase(item):
+                    firebaseSettled = true
+                    firebaseItem = item
+                    if let item {
+                        // Deep-linked zero-comment story finishes immediately.
+                        if item.kids.isEmpty, item.descendants == 0 {
+                            cacheAndPersistThread(item)
+                            emit(item)
+                            yieldedFinal = true
+                            group.cancelAll()
+                            return
+                        }
+                        // If web already arrived with single-page comments, finish immediately.
+                        if let webResult, !webResult.comments.isEmpty {
+                            let merged = Self.buildWebMergedItem(
+                                comments: webResult.comments,
+                                hasMorePages: webResult.hasMorePages,
+                                base: item,
+                                firebase: item,
+                                algolia: algoliaItem
+                            )
+                            cacheAndPersistThread(merged)
+                            emit(merged)
+                            if !webResult.hasMorePages || algoliaSettled {
+                                yieldedFinal = true
+                                group.cancelAll()
+                                return
+                            }
+                        } else if !spawnedSmallTree,
+                                  knownStory == nil,
+                                  item.descendants > 0,
+                                  item.descendants <= 20,
+                                  !item.kids.isEmpty
+                        {
+                            spawnedSmallTree = true
+                            group.addTask(priority: .userInitiated) {
+                                let tree = await firebase.fetchSmallThreadTree(
+                                    story: item,
+                                    maxComments: 25,
+                                    priority: 1.0,
+                                    timeoutInterval: 4.0
+                                )
+                                return .firebaseSmallTree(tree)
+                            }
+                        }
+                    }
+
+                case let .firebaseSmallTree(tree):
+                    if let tree {
+                        cacheAndPersistThread(tree)
+                        emit(tree)
+                        yieldedFinal = true
+                        group.cancelAll()
+                        return
+                    }
+                }
+
+                // If web settled without usable comments and Algolia already arrived, finalize cleanly.
+                if webSettled,
+                   webResult?.comments.isEmpty != false,
+                   algoliaSettled,
+                   firebaseSettled
+                {
+                    break
+                }
+            }
+        }
+
+        if yieldedFinal || Task.isCancelled {
+            return
+        }
+
+        // Reconcile final best result when the race finished without an early cancel exit.
+        let finalMerged: HNItem?
+        if let webResult, !webResult.comments.isEmpty, let base = firebaseItem ?? algoliaItem ?? knownStory {
+            finalMerged = Self.buildWebMergedItem(
+                comments: webResult.comments,
+                hasMorePages: webResult.hasMorePages,
+                base: base,
+                firebase: firebaseItem,
+                algolia: algoliaItem
             )
         } else if let algoliaItem, let firebaseItem {
-            merged = await mergeAlgoliaAndFirebase(algolia: algoliaItem, firebase: firebaseItem)
+            finalMerged = await mergeAlgoliaAndFirebase(algolia: algoliaItem, firebase: firebaseItem)
         } else if let algoliaItem {
-            merged = algoliaItem
+            finalMerged = Self.mergeAlgoliaMetadata(algolia: algoliaItem, with: knownStory)
         } else if let firebaseItem {
-            // Fallback: fetch first level of comments from Firebase if Algolia is unavailable.
             let topKids = await firebase.fetchItems(
                 ids: Array(firebaseItem.kids.prefix(40)),
-                maxConcurrency: 16
+                maxConcurrency: 16,
+                timeoutInterval: 4.0,
+                priority: 1.0
             )
             var copy = firebaseItem
             copy.children = topKids
-            merged = copy
+            finalMerged = copy
         } else {
-            throw HNError.itemNotFound(itemID)
+            finalMerged = nil
         }
 
-        threadMemoryCache[itemID] = (merged, Date())
-        try? await store.saveThread(merged)
-        return merged
+        if let finalMerged {
+            cacheAndPersistThread(finalMerged)
+            emit(finalMerged)
+        } else if !didYieldAny {
+            throw HNError.itemNotFound(itemID)
+        }
+    }
+
+    private func runSmallThreadRace(
+        story: HNItem,
+        emit: (HNItem) -> Void,
+        persist: (HNItem) -> Void
+    ) async -> HNItem? {
+        let firebase = firebase
+        let algolia = algolia
+
+        var firebaseTree: HNItem?
+        var algoliaItem: HNItem?
+
+        await withTaskGroup(of: SmallRaceResult.self) { group in
+            group.addTask(priority: .userInitiated) {
+                let tree = await firebase.fetchSmallThreadTree(
+                    story: story,
+                    maxComments: 25,
+                    priority: 1.0,
+                    timeoutInterval: 4.0
+                )
+                return .firebaseTree(tree)
+            }
+            group.addTask(priority: .userInitiated) {
+                let item = try? await algolia.fetchThread(
+                    itemID: story.id,
+                    timeoutInterval: 4.5,
+                    priority: 1.0
+                )
+                return .algolia(item)
+            }
+
+            while let result = await group.next() {
+                if Task.isCancelled {
+                    group.cancelAll()
+                    break
+                }
+                switch result {
+                case let .firebaseTree(tree):
+                    firebaseTree = tree
+                    if let tree {
+                        persist(tree)
+                        emit(tree)
+                        group.cancelAll()
+                        return
+                    }
+                case let .algolia(item):
+                    algoliaItem = item
+                    if let item {
+                        let merged = Self.mergeAlgoliaMetadata(algolia: item, with: story)
+                        persist(merged)
+                        emit(merged)
+                    }
+                }
+            }
+        }
+
+        return firebaseTree ?? algoliaItem
+    }
+
+    private static func buildWebMergedItem(
+        comments: [HNItem],
+        hasMorePages: Bool,
+        base: HNItem,
+        firebase fb: HNItem?,
+        algolia alg: HNItem?
+    ) -> HNItem {
+        var mergedComments = comments
+        if hasMorePages, let alg {
+            let existingRootIDs = Set(mergedComments.map(\.id))
+            for extraRoot in alg.children where !existingRootIDs.contains(extraRoot.id) {
+                mergedComments.append(extraRoot)
+            }
+        }
+        return HNItem(
+            id: base.id,
+            kind: (fb?.kind != nil && fb?.kind != .unknown) ? fb!.kind : (alg?.kind ?? base.kind),
+            author: fb?.author ?? alg?.author ?? base.author,
+            time: fb?.time ?? alg?.time ?? base.time,
+            title: fb?.title ?? alg?.title ?? base.title,
+            text: fb?.text ?? alg?.text ?? base.text,
+            url: fb?.url ?? alg?.url ?? base.url,
+            score: max(fb?.score ?? 0, alg?.score ?? 0, base.score),
+            descendants: max(fb?.descendants ?? 0, alg?.descendants ?? 0, base.descendants),
+            parentID: fb?.parentID ?? alg?.parentID ?? base.parentID,
+            storyID: alg?.storyID ?? base.storyID,
+            kids: (fb?.kids.isEmpty == false) ? fb!
+                .kids : (alg?.kids.isEmpty == false ? alg!.kids : base.kids),
+            isDeleted: fb?.isDeleted ?? false,
+            isDead: fb?.isDead ?? false,
+            children: mergedComments
+        )
+    }
+
+    private static func mergeAlgoliaMetadata(algolia: HNItem, with base: HNItem?) -> HNItem {
+        guard let base else { return algolia }
+        return HNItem(
+            id: algolia.id,
+            kind: base.kind != .unknown ? base.kind : algolia.kind,
+            author: base.author ?? algolia.author,
+            time: base.time,
+            title: base.title ?? algolia.title,
+            text: base.text ?? algolia.text,
+            url: base.url ?? algolia.url,
+            score: max(base.score, algolia.score),
+            descendants: max(base.descendants, algolia.descendants),
+            parentID: base.parentID ?? algolia.parentID,
+            storyID: algolia.storyID ?? base.storyID,
+            kids: base.kids.isEmpty ? algolia.kids : base.kids,
+            isDeleted: base.isDeleted,
+            isDead: base.isDead,
+            children: algolia.children
+        )
     }
 
     private func mergeAlgoliaAndFirebase(algolia: HNItem, firebase: HNItem) async -> HNItem {
@@ -218,7 +622,12 @@ public actor HNRepository {
         // Fetch any brand-new top-level comments from Firebase not yet indexed by Algolia (limit 15).
         let missingIDs = firebase.kids.filter { byID[$0] == nil }.prefix(15)
         if !missingIDs.isEmpty {
-            let freshKids = await self.firebase.fetchItems(ids: Array(missingIDs), maxConcurrency: 8)
+            let freshKids = await self.firebase.fetchItems(
+                ids: Array(missingIDs),
+                maxConcurrency: 8,
+                timeoutInterval: 3.5,
+                priority: 0.9
+            )
             for kid in freshKids {
                 byID[kid.id] = kid
             }
@@ -260,12 +669,43 @@ public actor HNRepository {
     }
 
     /// Background-prefetches top stories' comment trees for instant tap-to-open.
+    /// Uses warm Firebase for small threads and low-priority Algolia for larger threads -
+    /// NEVER hits `news.ycombinator.com` to avoid triggering HN rate limits.
     public func prefetchThreads(for items: [HNItem], maxCount: Int = 5) async {
         let candidates = items.prefix(maxCount)
-            .filter { $0.descendants > 0 && threadMemoryCache[$0.id] == nil }
+            .filter { $0.descendants > 0 && threadMemoryCache[$0.id] == nil && inFlightPrefetch[$0.id] == nil
+            }
         for item in candidates {
             if Task.isCancelled { break }
-            _ = try? await loadThread(itemID: item.id, forceRefresh: false)
+            let itemID = item.id
+            let firebase = firebase
+            let algolia = algolia
+            let task = Task<HNItem?, Never>(priority: .utility) {
+                if item.descendants <= 15, !item.kids.isEmpty {
+                    if let tree = await firebase.fetchSmallThreadTree(
+                        story: item,
+                        maxComments: 20,
+                        priority: 0.1,
+                        timeoutInterval: 4.0
+                    ) {
+                        return tree
+                    }
+                }
+                if let alg = try? await algolia.fetchThread(
+                    itemID: itemID,
+                    timeoutInterval: 4.0,
+                    priority: 0.1
+                ) {
+                    return Self.mergeAlgoliaMetadata(algolia: alg, with: item)
+                }
+                return nil
+            }
+            inFlightPrefetch[itemID] = task
+            let fetched = await task.value
+            inFlightPrefetch.removeValue(forKey: itemID)
+            if let fetched {
+                cacheAndPersistThread(fetched)
+            }
         }
     }
 

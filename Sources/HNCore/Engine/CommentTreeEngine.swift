@@ -92,7 +92,7 @@ public struct CommentTreeEngine: Sendable, Equatable {
             let rowIndex = flattened.count
             let html = node.text ?? (node.isDeleted ? "[deleted]" : "[flagged]")
             let blocks = HNHTMLParser.parse(html)
-            let plain = HNHTMLParser.plainText(from: html)
+            let plain = HNHTMLParser.plainText(from: blocks)
             let isOP = opAuthor != nil && node.author?.lowercased() == opAuthor
             let isNew = previouslySeenIDs.map { !$0.contains(node.id) } ?? false
 

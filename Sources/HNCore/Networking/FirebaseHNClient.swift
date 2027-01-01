@@ -30,11 +30,19 @@ public actor FirebaseHNClient {
         }
     }
 
-    public func fetchItem(id: Int) async throws -> HNItem? {
+    public func fetchItem(
+        id: Int,
+        timeoutInterval: TimeInterval? = nil,
+        priority: Float? = nil
+    ) async throws -> HNItem? {
         guard let url = URL(string: "\(Self.baseURL)/item/\(id).json") else {
             throw HNError.invalidURL("\(id)")
         }
-        let response = try await http.send(HTTPRequest(url: url))
+        let response = try await http.send(HTTPRequest(
+            url: url,
+            timeoutInterval: timeoutInterval,
+            priority: priority
+        ))
         guard (200 ..< 300).contains(response.statusCode) else {
             throw HNError.httpStatus(response.statusCode, nil)
         }
@@ -50,7 +58,12 @@ public actor FirebaseHNClient {
     }
 
     /// Fetches multiple items concurrently with bounded parallelism while preserving exact input order.
-    public func fetchItems(ids: [Int], maxConcurrency: Int = 16) async -> [HNItem] {
+    public func fetchItems(
+        ids: [Int],
+        maxConcurrency: Int = 16,
+        timeoutInterval: TimeInterval? = nil,
+        priority: Float? = nil
+    ) async -> [HNItem] {
         guard !ids.isEmpty else { return [] }
         let concurrency = max(1, min(maxConcurrency, ids.count))
         let http = http
@@ -66,7 +79,11 @@ public actor FirebaseHNClient {
                         return (index, nil)
                     }
                     do {
-                        let response = try await http.send(HTTPRequest(url: url))
+                        let response = try await http.send(HTTPRequest(
+                            url: url,
+                            timeoutInterval: timeoutInterval,
+                            priority: priority
+                        ))
                         guard (200 ..< 300).contains(response.statusCode),
                               response.data != Data("null".utf8),
                               !response.data.isEmpty
@@ -96,6 +113,141 @@ public actor FirebaseHNClient {
 
             return results.compactMap(\.self)
         }
+    }
+
+    /// Fast recursive Firebase fetcher for small threads (`<= maxComments`) using already-warm connections.
+    /// Fetches root story metadata and known top-level `kids` concurrently in RTT #1, then walks remaining
+    /// levels breadth-first in parallel. Returns `nil` if the thread grows past `maxComments` or `maxDepth`.
+    public func fetchSmallThreadTree(
+        story: HNItem,
+        maxComments: Int = 25,
+        maxDepth: Int = 8,
+        priority: Float? = 1.0,
+        timeoutInterval: TimeInterval? = 4.0
+    ) async -> HNItem? {
+        guard !Task.isCancelled, story.descendants <= maxComments,
+              story.kids.count <= maxComments else { return nil }
+
+        let initialKids = story.kids
+        async let freshStoryTask: HNItem? = try? await fetchItem(
+            id: story.id,
+            timeoutInterval: timeoutInterval,
+            priority: priority
+        )
+        async let initialKidsTask: [HNItem] = initialKids.isEmpty
+            ? []
+            : await fetchItems(
+                ids: initialKids,
+                maxConcurrency: 12,
+                timeoutInterval: timeoutInterval,
+                priority: priority
+            )
+
+        let freshStory = await freshStoryTask ?? story
+        let initialFetched = await initialKidsTask
+        guard !Task.isCancelled else { return nil }
+
+        if freshStory.descendants > maxComments || freshStory.kids.count > maxComments {
+            return nil
+        }
+
+        var itemsByID: [Int: HNItem] = [:]
+        itemsByID.reserveCapacity(min(maxComments, max(freshStory.descendants, initialFetched.count)))
+        for item in initialFetched {
+            itemsByID[item.id] = item
+        }
+
+        var discoveredIDs = Set(initialKids)
+        var pendingIDs: [Int] = []
+        for kidID in freshStory.kids where discoveredIDs.insert(kidID).inserted {
+            pendingIDs.append(kidID)
+        }
+        if discoveredIDs.count > maxComments {
+            return nil
+        }
+
+        // Gather level-2 kids from items already returned in RTT #1.
+        for item in initialFetched {
+            for childID in item.kids where discoveredIDs.insert(childID).inserted {
+                pendingIDs.append(childID)
+            }
+        }
+        if discoveredIDs.count > maxComments {
+            return nil
+        }
+
+        var depth = 1
+        while !pendingIDs.isEmpty {
+            guard !Task.isCancelled else { return nil }
+            depth += 1
+            if depth > maxDepth || discoveredIDs.count > maxComments {
+                return nil
+            }
+            let batch = pendingIDs
+            pendingIDs = []
+            let fetched = await fetchItems(
+                ids: batch,
+                maxConcurrency: 12,
+                timeoutInterval: timeoutInterval,
+                priority: priority
+            )
+            for item in fetched {
+                itemsByID[item.id] = item
+                for childID in item.kids where discoveredIDs.insert(childID).inserted {
+                    pendingIDs.append(childID)
+                }
+            }
+            if discoveredIDs.count > maxComments {
+                return nil
+            }
+        }
+
+        let storyID = freshStory.id
+        func buildNode(id: Int, parentID: Int, currentDepth: Int) -> HNItem? {
+            guard currentDepth <= maxDepth, let item = itemsByID[id] else { return nil }
+            let children = item.kids.compactMap { childID in
+                buildNode(id: childID, parentID: item.id, currentDepth: currentDepth + 1)
+            }
+            return HNItem(
+                id: item.id,
+                kind: item.kind == .unknown ? .comment : item.kind,
+                author: item.author,
+                time: item.time,
+                title: item.title,
+                text: item.text,
+                url: item.url,
+                score: item.score,
+                descendants: item.descendants,
+                parentID: item.parentID ?? parentID,
+                storyID: storyID,
+                kids: item.kids,
+                isDeleted: item.isDeleted,
+                isDead: item.isDead,
+                children: children
+            )
+        }
+
+        let rootComments = freshStory.kids.compactMap { kidID in
+            buildNode(id: kidID, parentID: storyID, currentDepth: 1)
+        }
+
+        return HNItem(
+            id: freshStory.id,
+            kind: freshStory.kind == .unknown ? story.kind : freshStory.kind,
+            author: freshStory.author ?? story.author,
+            time: freshStory.time,
+            title: freshStory.title ?? story.title,
+            text: freshStory.text ?? story.text,
+            url: freshStory.url ?? story.url,
+            score: max(freshStory.score, story.score),
+            descendants: max(freshStory.descendants, story.descendants),
+            parentID: freshStory.parentID ?? story.parentID,
+            storyID: storyID,
+            kids: freshStory.kids,
+            isDeleted: freshStory.isDeleted,
+            isDead: freshStory.isDead,
+            children: rootComments
+        )
     }
 
     public func fetchUser(username: String) async throws -> HNUser {

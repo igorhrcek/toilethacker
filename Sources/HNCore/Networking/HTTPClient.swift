@@ -12,19 +12,25 @@ public struct HTTPRequest: Sendable {
     public var headers: [String: String]
     public var body: Data?
     public var followRedirects: Bool
+    public var timeoutInterval: TimeInterval?
+    public var priority: Float?
 
     public init(
         url: URL,
         method: Method = .get,
         headers: [String: String] = [:],
         body: Data? = nil,
-        followRedirects: Bool = true
+        followRedirects: Bool = true,
+        timeoutInterval: TimeInterval? = nil,
+        priority: Float? = nil
     ) {
         self.url = url
         self.method = method
         self.headers = headers
         self.body = body
         self.followRedirects = followRedirects
+        self.timeoutInterval = timeoutInterval
+        self.priority = priority
     }
 
     /// Creates an `application/x-www-form-urlencoded` POST request.
@@ -94,13 +100,14 @@ public final class URLSessionHTTPClient: HTTPClientProtocol, @unchecked Sendable
     private let noRedirectSession: URLSession
     private let noRedirectDelegate: NoRedirectDelegate
 
-    public init(timeoutInterval: TimeInterval = 15) {
+    public init(timeoutInterval: TimeInterval = 12) {
         let baseConfig = URLSessionConfiguration.ephemeral
         baseConfig.httpShouldSetCookies = false
         baseConfig.httpCookieStorage = nil
         baseConfig.requestCachePolicy = .reloadIgnoringLocalCacheData
-        baseConfig.timeoutIntervalForRequest = timeoutInterval
-        baseConfig.timeoutIntervalForResource = timeoutInterval * 2
+        baseConfig.waitsForConnectivity = false
+        baseConfig.timeoutIntervalForRequest = min(timeoutInterval, 10)
+        baseConfig.timeoutIntervalForResource = min(timeoutInterval * 2, 20)
         baseConfig.httpMaximumConnectionsPerHost = 16
         baseConfig.httpAdditionalHeaders = [
             "User-Agent": "ToiletHacker/1.0 (iOS; High-Performance HN Client)",
@@ -123,13 +130,25 @@ public final class URLSessionHTTPClient: HTTPClientProtocol, @unchecked Sendable
         var urlRequest = URLRequest(url: request.url)
         urlRequest.httpMethod = request.method.rawValue
         urlRequest.httpBody = request.body
+        if let timeoutInterval = request.timeoutInterval {
+            urlRequest.timeoutInterval = timeoutInterval
+        }
         for (key, value) in request.headers {
             urlRequest.setValue(value, forHTTPHeaderField: key)
         }
 
         let session = request.followRedirects ? redirectingSession : noRedirectSession
         do {
-            let (data, response) = try await session.data(for: urlRequest)
+            let (data, response): (Data, URLResponse)
+            if let priority = request.priority {
+                (data, response) = try await performDataTask(
+                    session: session,
+                    request: urlRequest,
+                    priority: priority
+                )
+            } else {
+                (data, response) = try await session.data(for: urlRequest)
+            }
             guard let http = response as? HTTPURLResponse else {
                 throw HNError.networkFailure("Unexpected non-HTTP response")
             }
@@ -150,6 +169,57 @@ public final class URLSessionHTTPClient: HTTPClientProtocol, @unchecked Sendable
         } catch {
             throw HNError.networkFailure(error.localizedDescription)
         }
+    }
+
+    private func performDataTask(
+        session: URLSession,
+        request: URLRequest,
+        priority: Float
+    ) async throws -> (Data, URLResponse) {
+        let taskBox = DataTaskBox()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let task = session.dataTask(with: request) { data, response, error in
+                    if let error {
+                        continuation.resume(throwing: error)
+                    } else if let data, let response {
+                        continuation.resume(returning: (data, response))
+                    } else {
+                        continuation.resume(throwing: HNError.networkFailure("Empty network response"))
+                    }
+                }
+                task.priority = priority
+                let shouldCancel = taskBox.setTask(task)
+                if shouldCancel {
+                    task.cancel()
+                } else {
+                    task.resume()
+                }
+            }
+        } onCancel: {
+            taskBox.cancel()
+        }
+    }
+}
+
+private final class DataTaskBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: URLSessionDataTask?
+    private var isCancelled = false
+
+    func setTask(_ newTask: URLSessionDataTask) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        task = newTask
+        return isCancelled
+    }
+
+    func cancel() {
+        lock.lock()
+        isCancelled = true
+        let current = task
+        lock.unlock()
+        current?.cancel()
     }
 }
 

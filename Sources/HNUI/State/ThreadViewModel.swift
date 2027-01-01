@@ -52,17 +52,9 @@ public final class ThreadViewModel {
     }
 
     public func load(using env: AppEnvironment, forceRefresh: Bool = false) async {
-        // Load previously seen comment IDs once so we can highlight brand-new comments since last visit.
-        if previouslySeenIDs == nil {
-            previouslySeenIDs = await env.repository.store.loadSeenCommentIDs(for: itemID)
-        }
-
         let defaultMaxDepth = env.settings.defaultCommentDepthLimit.maxVisibleDepth
-
-        // Instant paint from cache if available.
-        if !forceRefresh, let cached = await env.repository.cachedThread(itemID: itemID) {
-            applyLoadedStory(cached, defaultMaxDepth: defaultMaxDepth)
-        }
+        let knownStory = story
+        let targetID = itemID
 
         if engine == nil {
             isLoading = true
@@ -71,23 +63,73 @@ public final class ThreadViewModel {
         }
         errorMessage = nil
 
-        do {
-            let loaded = try await env.repository.loadThread(itemID: itemID, forceRefresh: forceRefresh)
-            applyLoadedStory(loaded, defaultMaxDepth: defaultMaxDepth)
-            if !hasRecordedThreadOpen {
-                hasRecordedThreadOpen = true
-                let rows = engine?.allRows ?? []
-                let commentCount = max(rows.count, loaded.descendants)
-                let maxDepth = rows.map { $0.depth + 1 }.max() ?? 0
-                env.recordThreadOpened(commentCount: commentCount, maxDepth: maxDepth)
+        // Load previously seen comment IDs concurrently with the streaming thread fetch.
+        let existingSeen = previouslySeenIDs
+        let store = env.repository.store
+        async let seenTask: Set<Int>? = {
+            if let existingSeen {
+                return existingSeen
             }
-            if let ids = engine?.allCommentIDs {
-                env.markRead(loaded, seenCommentIDs: ids)
+            return await store.loadSeenCommentIDs(for: targetID)
+        }()
+
+        var sawAnyEmission = false
+        var latestLoaded: HNItem?
+
+        do {
+            for try await loaded in env.repository.loadThreadStream(
+                itemID: targetID,
+                knownStory: knownStory,
+                forceRefresh: forceRefresh
+            ) {
+                guard !Task.isCancelled else { break }
+                if previouslySeenIDs == nil {
+                    previouslySeenIDs = await seenTask
+                }
+
+                let preservedCollapsed = engine?.collapsedIDs ?? []
+                let preservedDepthGates = engine?.depthCollapsedParentIDs
+                let seenIDs = previouslySeenIDs
+
+                // Build and flatten the comment tree off the main actor to avoid navigation hitches.
+                let built = await Task.detached(priority: .userInitiated) {
+                    CommentTreeEngine(
+                        story: loaded,
+                        previouslySeenIDs: seenIDs,
+                        collapsedIDs: preservedCollapsed,
+                        defaultMaxDepth: defaultMaxDepth,
+                        preservedDepthCollapsedParentIDs: preservedDepthGates
+                    )
+                }.value
+
+                guard !Task.isCancelled else { break }
+                story = loaded
+                syncEngine(built)
+                updateSearchMatches()
+                sawAnyEmission = true
+                latestLoaded = loaded
+
+                // Clear the spinner on the very first paint with comments (or a confirmed 0-comment story).
+                if !built.allRows.isEmpty || (loaded.descendants == 0 && loaded.kids.isEmpty) {
+                    isLoading = false
+                }
+
+                if !hasRecordedThreadOpen, !built.allRows.isEmpty || loaded.descendants == 0 {
+                    hasRecordedThreadOpen = true
+                    let rows = built.allRows
+                    let commentCount = max(rows.count, loaded.descendants)
+                    let maxDepth = rows.map { $0.depth + 1 }.max() ?? 0
+                    env.recordThreadOpened(commentCount: commentCount, maxDepth: maxDepth)
+                }
+            }
+
+            if sawAnyEmission, let finalStory = latestLoaded, let ids = engine?.allCommentIDs {
+                env.markRead(finalStory, seenCommentIDs: ids)
             }
         } catch {
-            if story == nil {
+            if !sawAnyEmission, story == nil {
                 errorMessage = error.localizedDescription
-            } else {
+            } else if !sawAnyEmission {
                 env.showToast(
                     error.localizedDescription,
                     systemImage: "exclamationmark.triangle",
@@ -233,21 +275,6 @@ public final class ThreadViewModel {
         engine = updated
         visibleDisplayRows = updated.visibleDisplayRows
         visibleRows = updated.visibleRows
-    }
-
-    private func applyLoadedStory(_ loaded: HNItem, defaultMaxDepth: Int? = nil) {
-        let preservedCollapsed = engine?.collapsedIDs ?? []
-        let preservedDepthGates = engine?.depthCollapsedParentIDs
-        let built = CommentTreeEngine(
-            story: loaded,
-            previouslySeenIDs: previouslySeenIDs,
-            collapsedIDs: preservedCollapsed,
-            defaultMaxDepth: defaultMaxDepth,
-            preservedDepthCollapsedParentIDs: preservedDepthGates
-        )
-        story = loaded
-        syncEngine(built)
-        updateSearchMatches()
     }
 
     private func updateSearchMatches() {

@@ -213,11 +213,19 @@ public actor AlgoliaHNClient {
     }
 
     /// Fetches a story and its ENTIRE comment tree in a single HTTP request (~100ms).
-    public func fetchThread(itemID: Int) async throws -> HNItem {
+    public func fetchThread(
+        itemID: Int,
+        timeoutInterval: TimeInterval? = nil,
+        priority: Float? = nil
+    ) async throws -> HNItem {
         guard let url = URL(string: "\(Self.baseURL)/items/\(itemID)") else {
             throw HNError.invalidURL("\(itemID)")
         }
-        let response = try await http.send(HTTPRequest(url: url))
+        let response = try await http.send(HTTPRequest(
+            url: url,
+            timeoutInterval: timeoutInterval,
+            priority: priority
+        ))
         if response.statusCode == 404 {
             throw HNError.itemNotFound(itemID)
         }

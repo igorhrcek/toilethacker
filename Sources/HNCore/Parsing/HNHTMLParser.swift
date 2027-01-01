@@ -153,10 +153,9 @@ public enum HNHTMLParser {
         return blocks
     }
 
-    /// Extracts plain searchable text from Hacker News HTML.
-    public static func plainText(from html: String) -> String {
-        let blocks = parse(html)
-        return blocks.map { block in
+    /// Extracts plain searchable text from pre-parsed `RichTextBlock`s without re-parsing HTML.
+    public static func plainText(from blocks: [RichTextBlock]) -> String {
+        blocks.map { block in
             switch block {
             case let .paragraph(spans), let .quote(spans):
                 spans.map { span in
@@ -169,6 +168,11 @@ public enum HNHTMLParser {
                 code
             }
         }.joined(separator: "\n\n")
+    }
+
+    /// Extracts plain searchable text from Hacker News HTML.
+    public static func plainText(from html: String) -> String {
+        plainText(from: parse(html))
     }
 
     /// Decodes standard and numeric HTML entities in linear time.

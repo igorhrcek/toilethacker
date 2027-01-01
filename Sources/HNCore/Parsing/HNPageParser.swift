@@ -130,14 +130,6 @@ public enum HNPageParser {
         var parsed: [ParsedNode] = []
         parsed.reserveCapacity(sliceStarts.count)
 
-        let isoFormatter = ISO8601DateFormatter()
-        isoFormatter.formatOptions = [
-            .withFullDate,
-            .withTime,
-            .withDashSeparatorInDate,
-            .withColonSeparatorInTime,
-        ]
-
         for idx in sliceStarts.indices {
             let start = sliceStarts[idx]
             let end = (idx + 1 < sliceStarts.count) ? sliceStarts[idx + 1] : html.endIndex
@@ -146,7 +138,7 @@ public enum HNPageParser {
             guard let id = extractFirstInt(after: "id=", in: slice) else { continue }
             let depth = extractFirstInt(after: "indent=", in: slice) ?? 0
             let author = extractUserID(in: slice)
-            let time = extractCommentTimestamp(in: slice, isoFormatter: isoFormatter) ?? Date()
+            let time = extractCommentTimestamp(in: slice) ?? Date()
             let body = extractCommentBody(in: slice)
 
             let item = HNItem(
@@ -235,10 +227,7 @@ public enum HNPageParser {
         return raw.isEmpty ? nil : HNHTMLParser.decodeEntities(raw)
     }
 
-    private static func extractCommentTimestamp(
-        in slice: Substring,
-        isoFormatter: ISO8601DateFormatter
-    ) -> Date? {
+    private static func extractCommentTimestamp(in slice: Substring) -> Date? {
         guard let ageRange = slice.range(of: "class=\"age\"") ?? slice.range(of: "class='age'"),
               let titleRange = slice.range(of: "title=", range: ageRange.upperBound ..< slice.endIndex)
         else {
@@ -250,20 +239,75 @@ public enum HNPageParser {
         guard quote == "\"" || quote == "'" else { return nil }
         let valStart = slice.index(after: idx)
         guard let valEnd = slice[valStart...].firstIndex(of: quote) else { return nil }
-        let raw = String(slice[valStart ..< valEnd]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = slice[valStart ..< valEnd].trimmingCharacters(in: .whitespacesAndNewlines)
 
         // HN emits either "2026-12-31T21:21:08" or "2026-12-31T21:21:08 1798752068".
-        let parts = raw.split(separator: " ")
-        if parts.count >= 2, let epoch = TimeInterval(parts[1]) {
-            return Date(timeIntervalSince1970: epoch)
-        }
-        if let first = parts.first {
-            let iso = String(first)
-            if let date = isoFormatter.date(from: iso.hasSuffix("Z") ? iso : "\(iso)Z") {
-                return date
+        if let spaceIdx = raw.firstIndex(of: " ") {
+            let tail = raw[raw.index(after: spaceIdx)...]
+            if let epoch = TimeInterval(tail.split(separator: " ").first ?? tail[...]) {
+                return Date(timeIntervalSince1970: epoch)
             }
         }
-        return nil
+        let firstPart = raw.split(separator: " ").first.map(String.init) ?? raw
+        if let fastDate = parseISO8601UTCDateFast(firstPart) {
+            return fastDate
+        }
+        let isoFormatter = ISO8601DateFormatter()
+        isoFormatter.formatOptions = [
+            .withFullDate,
+            .withTime,
+            .withDashSeparatorInDate,
+            .withColonSeparatorInTime,
+        ]
+        return isoFormatter.date(from: firstPart.hasSuffix("Z") ? firstPart : "\(firstPart)Z")
+    }
+
+    /// Zero-allocation ASCII parser for HN timestamps shaped `YYYY-MM-DDTHH:MM:SS[Z]`.
+    private static func parseISO8601UTCDateFast(_ value: String) -> Date? {
+        let bytes = Array(value.utf8)
+        guard bytes.count == 19 || (bytes.count == 20 && bytes[19] == 0x5A),
+              bytes[4] == 0x2D, bytes[7] == 0x2D,
+              bytes[10] == 0x54, bytes[13] == 0x3A, bytes[16] == 0x3A
+        else {
+            return nil
+        }
+
+        func digit(_ b: UInt8) -> Int? {
+            guard b >= 0x30, b <= 0x39 else { return nil }
+            return Int(b - 0x30)
+        }
+        func num2(_ i: Int) -> Int? {
+            guard let a = digit(bytes[i]), let b = digit(bytes[i + 1]) else { return nil }
+            return a * 10 + b
+        }
+        func num4(_ i: Int) -> Int? {
+            guard let a = digit(bytes[i]), let b = digit(bytes[i + 1]),
+                  let c = digit(bytes[i + 2]), let d = digit(bytes[i + 3])
+            else {
+                return nil
+            }
+            return a * 1000 + b * 100 + c * 10 + d
+        }
+
+        guard let year = num4(0), let month = num2(5), let day = num2(8),
+              let hour = num2(11), let minute = num2(14), let second = num2(17),
+              (1 ... 12).contains(month), (1 ... 31).contains(day),
+              (0 ... 23).contains(hour), (0 ... 59).contains(minute), (0 ... 60).contains(second)
+        else {
+            return nil
+        }
+
+        // Howard Hinnant's civil-from-days inverse for UTC epoch seconds.
+        let y = Int64(year) - (month <= 2 ? 1 : 0)
+        let era = (y >= 0 ? y : y - 399) / 400
+        let yoe = y - era * 400
+        let m = Int64(month)
+        let d = Int64(day)
+        let doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        let days = era * 146_097 + doe - 719_468
+        let seconds = days * 86400 + Int64(hour) * 3600 + Int64(minute) * 60 + Int64(second)
+        return Date(timeIntervalSince1970: TimeInterval(seconds))
     }
 
     private struct ParsedCommentBody {

@@ -14,6 +14,7 @@ public actor HNWebClient {
 
     private let http: HTTPClientProtocol
     private let sessionStore: SessionStore
+    private var rateLimitCooldownUntil: Date?
 
     public init(http: HTTPClientProtocol, sessionStore: SessionStore) {
         self.http = http
@@ -487,19 +488,37 @@ public actor HNWebClient {
     }
 
     /// Fetches and parses the live Hacker News comment tree for a story directly from `item?id=...`.
-    /// Includes exact HN comment ranking and `[flagged]` / `[deleted]` nodes with all nested replies.
-    public func fetchWebThreadComments(itemID: Int) async throws -> (comments: [HNItem], hasMorePages: Bool) {
+    /// Omits the user `Cookie` header so public threads stay cache-friendly and do not burn per-account
+    /// rate limits. Includes exact HN comment ranking and `[flagged]` / `[deleted]` nodes with nested
+    /// replies.
+    public func fetchWebThreadComments(
+        itemID: Int,
+        timeoutInterval: TimeInterval = 4.5,
+        priority: Float? = 1.0
+    ) async throws -> (comments: [HNItem], hasMorePages: Bool) {
+        if let cooldownUntil = rateLimitCooldownUntil, Date() < cooldownUntil {
+            throw HNError.rateLimited("Hacker News rate-limited recent requests. Using fast fallback.")
+        }
         let url = Self.baseURL.appendingPathComponent("item")
             .appending(queryItems: [URLQueryItem(name: "id", value: String(itemID))])
-        var headers: [String: String] = [:]
-        if let session = currentSession() {
-            headers["Cookie"] = session.cookieHeaderValue
+        let response = try await http.send(HTTPRequest(
+            url: url,
+            timeoutInterval: timeoutInterval,
+            priority: priority
+        ))
+        if response.statusCode == 429 || response.statusCode == 503 {
+            rateLimitCooldownUntil = Date().addingTimeInterval(30)
+            throw HNError.rateLimited("Hacker News rate-limited this request. Try again in a few seconds.")
         }
-        let response = try await http.send(HTTPRequest(url: url, headers: headers))
         guard (200 ..< 300).contains(response.statusCode) else {
             throw HNError.httpStatus(response.statusCode, nil)
         }
-        return HNPageParser.parseWebThreadComments(fromHTML: response.utf8String, storyID: itemID)
+        let html = response.utf8String
+        if case let .rateLimited(message) = HNPageParser.detectError(inHTML: html) {
+            rateLimitCooldownUntil = Date().addingTimeInterval(30)
+            throw HNError.rateLimited(message)
+        }
+        return HNPageParser.parseWebThreadComments(fromHTML: html, storyID: itemID)
     }
 
     // MARK: - Private Helpers
