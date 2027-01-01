@@ -1,0 +1,27 @@
+included:
+  - Sources
+  - Tests
+  - App
+  - AppUITests
+  - Widgets
+
+excluded:
+  - .build
+  - DerivedData
+
+disabled_rules:
+  - trailing_comma
+  - nesting
+  - identifier_name
+  - type_body_length
+  - file_length
+  - function_body_length
+  - cyclomatic_complexity
+  - opening_brace
+  - optional_data_string_conversion
+
+line_length:
+  warning: 140
+  error: 180
+  ignores_comments: true
+  ignores_urls: true

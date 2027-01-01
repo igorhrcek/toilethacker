@@ -1,0 +1,317 @@
+import Foundation
+import SwiftUI
+import Testing
+@testable import HNCore
+@testable import HNUI
+
+private final class SettingsTestHTTP: HTTPClientProtocol, @unchecked Sendable {
+    let handler: @Sendable (HTTPRequest) throws -> HTTPResponse
+    init(_ handler: @escaping @Sendable (HTTPRequest) throws -> HTTPResponse) {
+        self.handler = handler
+    }
+
+    func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+        try handler(request)
+    }
+}
+
+@Suite("Exhaustive Settings Verification")
+@MainActor
+struct AllSettingsTests {
+
+    // MARK: - 1. Appearance Settings
+
+    @Test func themeSurfaceModesAndMutedTextContrast() {
+        for mode in AppSettings.ThemeMode.allCases {
+            var normal = AppSettings()
+            normal.theme = mode
+            normal.mutedTextContrast = false
+
+            var muted = normal
+            muted.mutedTextContrast = true
+
+            let normalPalette = ThemePalette.resolve(settings: normal, systemColorScheme: .dark)
+            let mutedPalette = ThemePalette.resolve(settings: muted, systemColorScheme: .dark)
+
+            #expect(normalPalette.primaryText != mutedPalette.primaryText)
+        }
+        #expect(AppSettings.ThemeMode.system.preferredColorScheme == nil)
+        #expect(AppSettings.ThemeMode.light.preferredColorScheme == .light)
+        #expect(AppSettings.ThemeMode.paper.preferredColorScheme == .light)
+        #expect(AppSettings.ThemeMode.dark.preferredColorScheme == .dark)
+        #expect(AppSettings.ThemeMode.oledBlack.preferredColorScheme == .dark)
+    }
+
+    @Test func accentPresetsAndCustomHexRoundTrip() {
+        let presetColors = AppSettings.AccentPalette.presetCases.map {
+            ThemePalette.accentColor(for: $0)
+        }
+        #expect(Set(presetColors.compactMap { $0.toHexRGB() }).count == presetColors.count)
+
+        var custom = AppSettings()
+        custom.accent = .custom
+        custom.customAccentHex = 0x34A853
+        let palette = ThemePalette.resolve(settings: custom, systemColorScheme: .light)
+        #expect(palette.accent.toHexRGB() == 0x34A853)
+        #expect(palette.upvote.toHexRGB() == 0x34A853)
+    }
+
+    @Test func typographySizingLineSpacingDensityAndIndentSettings() {
+        let defaults = AppSettings()
+        #expect(defaults.commentIndentPoints == 6)
+        #expect(ThemeTypography(settings: defaults).commentIndentStep == 6)
+
+        var compact = AppSettings()
+        compact.font = .serif
+        compact.headlineWeight = .regular
+        compact.textSizeOffset = -1
+        compact.headlineSizeOffset = -1
+        compact.commentSizeOffset = -1
+        compact.lineSpacingPoints = 0
+        compact.rowPaddingPoints = 4
+        compact.commentIndentPoints = 4
+
+        var spacious = AppSettings()
+        spacious.font = .mono
+        spacious.headlineWeight = .bold
+        spacious.textSizeOffset = 2
+        spacious.headlineSizeOffset = 2
+        spacious.commentSizeOffset = 2
+        spacious.lineSpacingPoints = 10
+        spacious.rowPaddingPoints = 24
+        spacious.commentIndentPoints = 20
+
+        let tCompact = ThemeTypography(settings: compact)
+        let tSpacious = ThemeTypography(settings: spacious)
+
+        #expect(tCompact.design == .serif)
+        #expect(tSpacious.design == .monospaced)
+        #expect(tCompact.headlineWeight == .regular)
+        #expect(tSpacious.headlineWeight == .bold)
+        #expect(tCompact.lineSpacing == 0)
+        #expect(tSpacious.lineSpacing == 10)
+        #expect(tCompact.rowVerticalPadding == 4)
+        #expect(tSpacious.rowVerticalPadding == 24)
+        #expect(tCompact.commentIndentStep == 4)
+        #expect(tSpacious.commentIndentStep == 20)
+    }
+
+    @Test func siteIconStylesHaveDistinctSizesColorModesAndLegacyMigration() throws {
+        #expect(FaviconView.dimension(for: .off) == 0)
+        #expect(FaviconView.dimension(for: .small) == 14)
+        #expect(FaviconView.dimension(for: .large) == 28)
+        #expect(FaviconView.dimension(for: .large) == FaviconView.dimension(for: .small) * 2)
+        #expect(AppSettings.SiteIconColorMode.allCases == [.fullColor, .monochrome])
+
+        // Legacy JSON using old `"siteIconStyle": "monochrome"` migrates cleanly to small + monochrome
+        let legacyJSON = Data(#"{"siteIconStyle":"monochrome"}"#.utf8)
+        let migrated = try JSONDecoder().decode(AppSettings.self, from: legacyJSON)
+        #expect(migrated.siteIconStyle == .small)
+        #expect(migrated.siteIconColorMode == .monochrome)
+    }
+
+    @Test func threadRailStylesResolveCorrectly() {
+        let palette = ThemePalette.resolve(
+            mode: .dark,
+            accent: .hnOrange,
+            systemColorScheme: .dark
+        )
+        #expect(palette.depthGuideColor(for: 0, style: .multiColor) == .clear)
+        #expect(palette.depthGuideColor(for: 2, style: .off) == .clear)
+        #expect(palette.depthGuideColor(for: 1, style: .multiColor) != palette.depthGuideColor(
+            for: 2,
+            style: .multiColor
+        ))
+        #expect(palette.depthGuideColor(for: 1, style: .accent) == palette.depthGuideColor(
+            for: 2,
+            style: .accent
+        ))
+        #expect(palette.depthGuideColor(for: 1, style: .subtleGray) != palette.depthGuideColor(
+            for: 1,
+            style: .accent
+        ))
+    }
+
+    // MARK: - 2. Reading & Navigation Settings
+
+    @Test func cleanStoryPrefixesExtractsBadgesForShowAskAndTell() {
+        let showOff = StoryRowView.parseTitle("Show HN: Fast Reader", cleanPrefixes: false)
+        #expect(showOff.badge == nil)
+        #expect(showOff.headline == "Show HN: Fast Reader")
+
+        let showOn = StoryRowView.parseTitle("Show HN: Fast Reader", cleanPrefixes: true)
+        #expect(showOn.badge == "Show")
+        #expect(showOn.headline == "Fast Reader")
+
+        let askOn = StoryRowView.parseTitle("Ask HN: Best SQLite tricks?", cleanPrefixes: true)
+        #expect(askOn.badge == "Ask")
+        #expect(askOn.headline == "Best SQLite tricks?")
+
+        let tellOn = StoryRowView.parseTitle("Tell HN: Thank you", cleanPrefixes: true)
+        #expect(tellOn.badge == "Tell")
+        #expect(tellOn.headline == "Thank you")
+
+        let plain = StoryRowView.parseTitle("Regular article title", cleanPrefixes: true)
+        #expect(plain.badge == nil)
+        #expect(plain.headline == "Regular article title")
+    }
+
+    @Test func linkHandlingTrackingStrippingBarCollapsingAndYouTubeRouting() throws {
+        let store = try SQLiteStore(path: ":memory:")
+        let repo = HNRepository(
+            http: SettingsTestHTTP { _ in HTTPResponse(statusCode: 200) },
+            sessionStore: InMemorySessionStore(),
+            store: store
+        )
+        let env = AppEnvironment(repository: repo)
+
+        // 1. In-App Safari + tracking stripping + bar collapsing enabled
+        env.settings.linkOpenMode = .inAppSafari
+        env.settings.stripTrackingParameters = true
+        env.settings.collapseBrowserBarOnScroll = true
+        let dirtyURL = try #require(URL(string: "https://example.com/post?id=7&utm_source=hn&fbclid=abc"))
+        env.openArticleURL(dirtyURL)
+        #expect(env.presentedURL?.url.absoluteString == "https://example.com/post?id=7")
+        #expect(env.presentedURL?.entersReader == false)
+        #expect(env.presentedURL?.barCollapsingEnabled == true)
+
+        // 2. Safari Reader + bar collapsing disabled + tracking stripping disabled
+        env.settings.linkOpenMode = .inAppReader
+        env.settings.stripTrackingParameters = false
+        env.settings.collapseBrowserBarOnScroll = false
+        env.openArticleURL(dirtyURL)
+        #expect(env.presentedURL?.url.absoluteString == dirtyURL.absoluteString)
+        #expect(env.presentedURL?.entersReader == true)
+        #expect(env.presentedURL?.barCollapsingEnabled == false)
+
+        // 3. YouTube external routing vs in-app
+        env.presentedURL = nil
+        env.settings.linkOpenMode = .inAppSafari
+        env.settings.openYouTubeExternally = false
+        let ytURL = try #require(URL(string: "https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        env.openArticleURL(ytURL)
+        #expect(env.presentedURL?.url == ytURL)
+    }
+
+    @Test func collapseBehaviorAndHapticLevelComputedFlags() {
+        var settings = AppSettings()
+        settings.collapseBehavior = .tap
+        #expect(settings.tapCommentToCollapse == true)
+
+        settings.collapseBehavior = .swipeOnly
+        #expect(settings.tapCommentToCollapse == false)
+
+        settings.collapseBehavior = .off
+        #expect(settings.tapCommentToCollapse == false)
+
+        settings.hapticLevel = .full
+        #expect(settings.hapticsEnabled == true)
+        #expect(settings.subtleHapticsOnly == false)
+
+        settings.hapticLevel = .subtle
+        #expect(settings.hapticsEnabled == true)
+        #expect(settings.subtleHapticsOnly == true)
+
+        settings.hapticLevel = .off
+        #expect(settings.hapticsEnabled == false)
+    }
+
+    @Test func startupFeedLoadsConfiguredDefaultFeed() async throws {
+        let store = try SQLiteStore(path: ":memory:")
+        let mock = SettingsTestHTTP { req in
+            if req.url.absoluteString.contains("askstories.json") {
+                return HTTPResponse(statusCode: 200, data: Data("[42]".utf8))
+            }
+            if req.url.absoluteString.contains("item/42.json") {
+                let json = #"{"id":42,"type":"story","by":"pg","time":1700000000,"title":"Ask HN: Fast?","score":10,"descendants":2}"#
+                return HTTPResponse(statusCode: 200, data: Data(json.utf8))
+            }
+            return HTTPResponse(statusCode: 404)
+        }
+        let repo = HNRepository(http: mock, sessionStore: InMemorySessionStore(), store: store)
+        var initial = AppSettings()
+        initial.defaultFeed = .ask
+        let env = AppEnvironment(repository: repo, initialSettings: initial)
+
+        let vm = FeedViewModel()
+        await vm.loadInitial(using: env)
+        #expect(vm.selectedFeed == .ask)
+        #expect(vm.rawItems.map(\.id) == [42])
+    }
+
+    // MARK: - 3. Full Codable Round-Trip of Every Setting
+
+    @Test func everySettingPersistsThroughSQLiteRoundTrip() async throws {
+        let store = try SQLiteStore(path: ":memory:")
+        var s = AppSettings()
+        s.theme = .paper
+        s.mutedTextContrast = true
+        s.accent = .custom
+        s.customAccentHex = 0x112233
+        s.tintMetadataAccent = true
+        s.font = .serif
+        s.headlineWeight = .bold
+        s.textSizeOffset = 2
+        s.headlineSizeOffset = 1
+        s.commentSizeOffset = -1
+        s.rowPaddingPoints = 20
+        s.lineSpacingPoints = 7
+        s.commentIndentPoints = 18
+        s.lineSpacingPreset = .airy
+        s.density = .spacious
+        s.commentIndentPreset = .wide
+        s.siteIconStyle = .large
+        s.siteIconColorMode = .monochrome
+        s.threadRailStyle = .accent
+        s.showRankNumbers = true
+        s.hideScrollIndicators = true
+        s.defaultFeed = .best
+        s.linkOpenMode = .inAppReader
+        s.collapseBrowserBarOnScroll = false
+        s.openYouTubeExternally = false
+        s.rowTapBehavior = .openComments
+        s.cleanStoryPrefixes = true
+        s.trackVisitedStories = false
+        s.keepScreenAwake = true
+        s.collapseBehavior = .swipeOnly
+        s.showJumpToNextRoot = false
+        s.showToolbarSearchIcon = false
+        s.dimFlaggedComments = false
+        s.comfortableReadingWidth = false
+        s.hapticLevel = .subtle
+        s.storyLeadingSwipe = .hide
+        s.storyTrailingSwipe = .openComments
+        s.blockAIPosts = true
+        s.hideReadPosts = true
+        s.disableInfiniteScroll = true
+        s.stripTrackingParameters = false
+        s.mutedKeywords = ["crypto"]
+        s.mutedDomains = ["medium.com"]
+        s.mutedUsers = ["troll"]
+        s.prefetchPolicy = .off
+
+        try await store.saveSettings(s)
+        let loaded = await store.loadSettings()
+        #expect(loaded == s)
+    }
+
+    @Test func userProfileActivityKindsCoverAllSevenSections() {
+        let all = HNRepository.UserActivityKind.allCases
+        #expect(all.count == 7)
+        #expect(all.filter(\.requiresOwnAccount).count == 3)
+        #expect(all.filter { !$0.requiresOwnAccount }.count == 4)
+    }
+
+    @Test func widgetDeepLinkOpensExactStoryInApp() throws {
+        let store = try SQLiteStore(path: ":memory:")
+        let repo = HNRepository(
+            http: SettingsTestHTTP { _ in HTTPResponse(statusCode: 200) },
+            sessionStore: InMemorySessionStore(),
+            store: store
+        )
+        let env = AppEnvironment(repository: repo)
+        let widgetURL = try #require(URL(string: "toilethacker://item/51147543"))
+        env.handleIncomingURL(widgetURL)
+        #expect(env.deepLinkedStoryID == 51_147_543)
+    }
+}
