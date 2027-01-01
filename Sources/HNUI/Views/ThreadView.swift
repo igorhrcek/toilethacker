@@ -68,30 +68,13 @@ public struct ThreadView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                if env.settings.showJumpToNextRoot, !viewModel.visibleRows.isEmpty {
-                    FloatingJumpBar(
-                        palette: palette,
-                        onPrevious: {
-                            if let prev = viewModel.previousRootCommentID() {
-                                PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
-                                viewModel.currentTopVisibleCommentID = prev
-                                withAnimation(.easeInOut(duration: 0.22)) {
-                                    proxy.scrollTo(prev, anchor: .top)
-                                }
-                            }
-                        },
-                        onNext: {
-                            if let next = viewModel.nextRootCommentID() {
-                                PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
-                                viewModel.currentTopVisibleCommentID = next
-                                withAnimation(.easeInOut(duration: 0.22)) {
-                                    proxy.scrollTo(next, anchor: .top)
-                                }
-                            }
-                        }
-                    )
-                    .padding(.trailing, 16)
-                    .padding(.bottom, 12)
+                if env.settings.showJumpToNextRoot, let story = viewModel.story {
+                    FloatingComposeButton(palette: palette) {
+                        PlatformHaptics.light(enabled: env.settings.hapticsEnabled)
+                        openReply(to: story)
+                    }
+                    .padding(.trailing, 18)
+                    .padding(.bottom, 14)
                 }
             }
             .navigationTitle("")
@@ -430,7 +413,7 @@ public struct ThreadView: View {
                     )
                 }
 
-                // Bottom breathing space so FloatingJumpBar never covers the last comment
+                // Bottom breathing space so FloatingComposeButton never covers the last comment
                 Color.clear
                     .frame(height: 72)
                     .listRowInsets(EdgeInsets())
@@ -482,6 +465,20 @@ public struct ThreadView: View {
                 .foregroundStyle(palette.primaryText)
                 .lineSpacing(2)
                 .textSelection(.enabled)
+
+            if env.settings.storyLayoutStyle != .compact, let articleURL = story.url {
+                Button {
+                    env.openArticleURL(articleURL)
+                } label: {
+                    ArticlePreviewImageView(
+                        articleURL: articleURL,
+                        height: 192,
+                        cornerRadius: 14,
+                        palette: palette
+                    )
+                }
+                .buttonStyle(.borderless)
+            }
 
             HStack(spacing: 10) {
                 HStack(spacing: 3) {

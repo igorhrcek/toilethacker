@@ -177,6 +177,30 @@ public struct AppSettings: Codable, Sendable, Equatable {
         }
     }
 
+    public enum StoryLayoutStyle: String, CaseIterable, Codable, Sendable, Identifiable {
+        case compact
+        case standard
+        case full
+
+        public var id: String { rawValue }
+
+        public var title: String {
+            switch self {
+            case .compact: "Compact"
+            case .standard: "Standard"
+            case .full: "Full"
+            }
+        }
+
+        public var summary: String {
+            switch self {
+            case .compact: "Minimal headlines and key counts only, without preview images."
+            case .standard: "Full story metadata in the feed, with featured images inside discussions."
+            case .full: "Full metadata plus featured article preview images in both the feed and discussions."
+            }
+        }
+    }
+
     public enum SiteIconStyle: String, CaseIterable, Codable, Sendable, Identifiable {
         case off
         case small
@@ -358,6 +382,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var lineSpacingPreset: LineSpacingPreset = .balanced
     public var density: RowDensity = .comfortable
     public var commentIndentPreset: CommentIndentPreset = .standard
+    public var storyLayoutStyle: StoryLayoutStyle = .standard
     public var siteIconStyle: SiteIconStyle = .small
     public var siteIconColorMode: SiteIconColorMode = .fullColor
     public var threadRailStyle: ThreadRailStyle = .multiColor
@@ -426,6 +451,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
         rowPaddingPoints = try c.decodeIfPresent(Double.self, forKey: .rowPaddingPoints) ?? 12
         lineSpacingPoints = try c.decodeIfPresent(Double.self, forKey: .lineSpacingPoints) ?? 3
         commentIndentPoints = try c.decodeIfPresent(Double.self, forKey: .commentIndentPoints) ?? 6
+        storyLayoutStyle = try c
+            .decodeIfPresent(StoryLayoutStyle.self, forKey: .storyLayoutStyle) ?? .standard
         if let rawIconStyle = try c.decodeIfPresent(String.self, forKey: .siteIconStyle),
            rawIconStyle == "monochrome"
         {

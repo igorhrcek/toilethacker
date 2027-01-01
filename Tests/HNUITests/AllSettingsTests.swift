@@ -269,6 +269,7 @@ struct AllSettingsTests {
         s.lineSpacingPreset = .airy
         s.density = .spacious
         s.commentIndentPreset = .wide
+        s.storyLayoutStyle = .full
         s.siteIconStyle = .large
         s.siteIconColorMode = .monochrome
         s.threadRailStyle = .accent
@@ -310,6 +311,37 @@ struct AllSettingsTests {
         #expect(all.count == 7)
         #expect(all.filter(\.requiresOwnAccount).count == 3)
         #expect(all.filter { !$0.requiresOwnAccount }.count == 4)
+    }
+
+    @Test func articlePreviewFetcherExtractsOpenGraphAndTwitterImages() throws {
+        let base = try #require(URL(string: "https://example.com/posts/microvms"))
+
+        let ogHTML = """
+        <html><head>
+        <meta content="https://cdn.example.com/hero.jpg?w=1200&amp;q=80" property="og:image" />
+        </head></html>
+        """
+        #expect(
+            ArticlePreviewFetcher.extractFeaturedImageURL(from: ogHTML, baseURL: base)?.absoluteString
+                == "https://cdn.example.com/hero.jpg?w=1200&q=80"
+        )
+
+        let relativeTwitterHTML = """
+        <html><head>
+        <meta name="twitter:image" content="/images/banner.png">
+        </head></html>
+        """
+        #expect(
+            ArticlePreviewFetcher.extractFeaturedImageURL(from: relativeTwitterHTML, baseURL: base)?
+                .absoluteString
+                == "https://example.com/images/banner.png"
+        )
+
+        let svgOnlyHTML = """
+        <html><head><meta property="og:image" content="https://example.com/logo.svg"></head></html>
+        """
+        #expect(ArticlePreviewFetcher.extractFeaturedImageURL(from: svgOnlyHTML, baseURL: base) == nil)
+        #expect(AppSettings.StoryLayoutStyle.allCases == [.compact, .standard, .full])
     }
 
     @Test func widgetAndSafariDeepLinksRouteItemsUsersAndFeeds() throws {

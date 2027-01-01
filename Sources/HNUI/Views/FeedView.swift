@@ -187,6 +187,7 @@ public struct FeedView: View {
                         isBookmarked: env.bookmarkedIDs.contains(item.id),
                         siteIconStyle: env.settings.siteIconStyle,
                         siteIconColorMode: env.settings.siteIconColorMode,
+                        layoutStyle: env.settings.storyLayoutStyle,
                         showRankNumber: env.settings.showRankNumbers,
                         cleanPrefixes: env.settings.cleanStoryPrefixes,
                         tintMetadataAccent: env.settings.tintMetadataAccent,

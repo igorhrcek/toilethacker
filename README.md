@@ -6,11 +6,11 @@
 
 **A blazingly fast, calm, and deeply customizable Hacker News client for iOS.**
 
-*Built for 120Hz ProMotion speed, crisp native design, and power-user control - without the cluttered UI or sprawling settings maze.*
+*Built for speed, crisp native design, and power-user control - without the cluttered UI or sprawling settings maze.*
 
 ![Platform: iOS 17+](https://img.shields.io/badge/iOS-17%2B-000000?style=flat-square&logo=apple&logoColor=white)
 ![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white)
-![120Hz ProMotion](https://img.shields.io/badge/Scrolling-120Hz%20Native-FF6600?style=flat-square)
+![Native iOS](https://img.shields.io/badge/Built-100%25%20Native-FF6600?style=flat-square)
 ![Zero Tracking](https://img.shields.io/badge/Privacy-Zero%20Telemetry-10B981?style=flat-square)
 
 </div>
@@ -26,7 +26,7 @@
     </td>
     <td align="center">
       <img src="docs/screenshots/comments.png" width="250" alt="Nested Hacker News discussion with thin thread rails" /><br />
-      <sub><b>120fps Discussions</b></sub>
+      <sub><b>Clean Discussions</b></sub>
     </td>
     <td align="center">
       <img src="docs/screenshots/comment-menu.png" width="250" alt="Anchored Liquid Glass comment actions menu and sticky toolbar" /><br />
@@ -60,17 +60,17 @@ Most Hacker News apps force an uncomfortable trade-off: either stripped-down rea
 
 ## Highlights
 
-### ⚡ Built for 120Hz Speed
-- **0ms Cold Start** - Local SQLite WAL snapshots paint your feed immediately on launch before refreshing in the background.
-- **Instant Full Threads** - Hybrid Algolia + Firebase loading fetches entire discussions in a single shot while preserving exact Hacker News ordering and highlighting brand-new comments since your last visit.
+### ⚡ Fast by Default
+- **Instant Cold Start** - Local SQLite WAL snapshots paint your feed immediately on launch before refreshing in the background.
+- **Fast Full Threads** - Hybrid Algolia + Firebase loading fetches entire discussions in a single shot while preserving exact Hacker News ordering and highlighting brand-new comments since your last visit.
 - **Zero-WebView Rendering** - Custom linear-time HTML parsing turns Hacker News comments, links, quotes, italics, and dedented code blocks into crisp native typography without main-thread stalls.
-- **Native UIKit Short-Pull Swipes** - Effortless 120fps swipe-right (Upvote / Save) and swipe-left (Reply / Collapse to Top) actions with calibrated haptics and zero vertical scroll interference.
+- **Native Short-Pull Swipes** - Smooth swipe-right (Upvote / Save) and swipe-left (Reply / Collapse to Top) actions with calibrated haptics and zero vertical scroll interference.
 
 ### 💬 Crafted for Deep Discussions
 - **Razor-Thin Thread Rails** - Clean color-coded nesting rails, compact reply indentation (adjustable down to 4pt), and per-comment hairline dividers.
-- **Anchored Liquid Glass Action Menu** - Tap `•••` on any comment for an instant, zero-overhead pull-down menu with icons: Upvote, Save, Reply, Parent Comment peek, Author Profile, Select Text, Copy, Share, Collapse to Top, and Edit/Delete/Flag.
+- **Anchored Liquid Glass Action Menu** - Tap `•••` on any comment for an instant pull-down menu with icons: Upvote, Save, Reply, Parent Comment peek, Author Profile, Select Text, Copy, Share, Collapse to Top, and Edit/Delete/Flag.
 - **Sticky Discussion Toolbar** - As you scroll deep into a thread, one-tap **Read Article**, **Upvote**, and **Save** controls smoothly appear in the top bar so you never lose your place.
-- **Thread Navigation** - Floating Previous/Next root comment jump bar, instant tap-to-collapse, Collapse to Top, and in-thread search with match stepping.
+- **Half-Sheet Reply & Floating Comment Button** - Add a comment anytime from the floating glass compose button using a half-height reply sheet that keeps the thread visible above, plus instant tap-to-collapse, Collapse to Top, and in-thread search.
 
 ### ✍️ Full Hacker News Account & Writing
 - **Sign In & Sign Up** directly with Hacker News - session credentials are stored strictly in Apple Keychain.
@@ -83,6 +83,7 @@ Four logical sections - **Appearance**, **Reading & Navigation**, **Focus & Filt
 - **5 Curated Surfaces** - System, Light, warm Paper, Dark, and true OLED Black, plus optional Softer Text Contrast.
 - **Any Accent Color** - 6 hand-picked palettes or a full custom color picker that themes the entire app.
 - **Typography & Spacing** - 4 typefaces (*San Francisco*, *New York*, *Rounded*, *Monospace*), adjustable headline weight, and visual `+/-` controls for text scale, row padding, line spacing, and reply indent.
+- **Story Styles & Featured Images** - Choose between **Compact** (dense text-only), **Standard** (full metadata in the feed + featured article preview image inside discussions), and **Full** (featured article preview images in both the feed and discussions).
 - **Site Icons & App Icons** - Independent Site Icon **Size** (*Hidden*, *Small*, *Large*) and **Style** (*Full Color*, *Monochrome*) options, plus 3 selectable Home Screen app icons (*Code Roll*, *Occupied Stall*, *Classic Y*) with full Light, Dark, and iOS Tinted support.
 - **Configurable Safari Link Takeover** - Native Safari Web Extension for `news.ycombinator.com` with **Auto**, **Banner**, and **Off** modes, back-button loop protection, and per-type toggles (Stories & Comments, User Profiles, Feeds) right inside Safari.
 - **Focus & Filters** - Word-boundary-safe **Block AI Posts** filter (zero false positives), Hide Visited Stories, mindful pagination (disable infinite scroll), muted keywords/domains/users, and 1-tap `archive.today` / Wayback Machine snapshots.

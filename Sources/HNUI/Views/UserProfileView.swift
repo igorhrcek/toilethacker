@@ -348,6 +348,7 @@ private struct UserActivityListView: View {
                                     isBookmarked: env.bookmarkedIDs.contains(item.id),
                                     siteIconStyle: env.settings.siteIconStyle,
                                     siteIconColorMode: env.settings.siteIconColorMode,
+                                    layoutStyle: env.settings.storyLayoutStyle,
                                     cleanPrefixes: env.settings.cleanStoryPrefixes,
                                     tintMetadataAccent: env.settings.tintMetadataAccent,
                                     palette: palette,

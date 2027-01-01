@@ -182,6 +182,7 @@ private struct AppearanceSettingsView: View {
                     isBookmarked: true,
                     siteIconStyle: env.settings.siteIconStyle,
                     siteIconColorMode: env.settings.siteIconColorMode,
+                    layoutStyle: env.settings.storyLayoutStyle,
                     showRankNumber: env.settings.showRankNumbers,
                     cleanPrefixes: env.settings.cleanStoryPrefixes,
                     tintMetadataAccent: env.settings.tintMetadataAccent,
@@ -298,6 +299,19 @@ private struct AppearanceSettingsView: View {
                 Text("App Icon")
             } footer: {
                 Text("All icons support Light, Dark, and iOS Home Screen Tinted styles.")
+            }
+
+            Section {
+                Picker("Story Style", selection: $env.settings.storyLayoutStyle) {
+                    ForEach(AppSettings.StoryLayoutStyle.allCases) { style in
+                        Text(style.title).tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("Story Style")
+            } footer: {
+                Text(env.settings.storyLayoutStyle.summary)
             }
 
             Section("Typography & Layout") {
@@ -603,7 +617,7 @@ private struct ReadingSettingsView: View {
                     }
                 }
 
-                Toggle("Next-Thread Floating Control", isOn: $env.settings.showJumpToNextRoot)
+                Toggle("Floating Comment Button", isOn: $env.settings.showJumpToNextRoot)
                 Toggle("Toolbar Search Button", isOn: $env.settings.showToolbarSearchIcon)
                 Toggle("Dim Flagged Comments", isOn: $env.settings.dimFlaggedComments)
                 Toggle("Comfortable Line Width", isOn: $env.settings.comfortableReadingWidth)
