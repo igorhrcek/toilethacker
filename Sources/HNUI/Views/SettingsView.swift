@@ -94,9 +94,6 @@ public struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
-            .onAppear {
-                env.settings.appIcon = PlatformAppIcon.currentIcon
-            }
             .sheet(isPresented: $isShowingImportExport) {
                 ImportExportSheet()
                     .tint(palette.accent)

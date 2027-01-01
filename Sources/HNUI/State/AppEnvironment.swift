@@ -135,6 +135,9 @@ public final class AppEnvironment {
         let localStatsRecord = await loadedStatsRecord
         isApplyingExternalSettings = true
         settings = localRecord?.settings ?? AppSettings()
+        #if os(iOS)
+            settings.appIcon = PlatformAppIcon.currentIcon
+        #endif
         isApplyingExternalSettings = false
         PlatformScreenAwake.setKeepAwake(settings.keepScreenAwake)
 
@@ -160,6 +163,11 @@ public final class AppEnvironment {
             )
         }
         recordAppActive()
+        #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--screenshot-demo-stats") {
+                usageStats = Self.makeScreenshotDemoStats()
+            }
+        #endif
         startCloudChangeObserverIfNeeded()
 
         if let username = session?.username {
@@ -732,4 +740,40 @@ public final class AppEnvironment {
             showToast(error.localizedDescription, systemImage: "exclamationmark.triangle", style: .error)
         }
     }
+
+    #if DEBUG
+        private static func makeScreenshotDemoStats() -> UsageStats {
+            let today = Date()
+            let dayFormatter = DateFormatter()
+            dayFormatter.calendar = Calendar(identifier: .gregorian)
+            dayFormatter.locale = Locale(identifier: "en_US_POSIX")
+            dayFormatter.dateFormat = "yyyy-MM-dd"
+
+            return UsageStats(
+                scrolledPoints: 11_250_000,
+                storiesRead: 148,
+                articlesOpened: 92,
+                threadsOpened: 67,
+                commentsCollapsed: 234,
+                commentsSkippedByCollapse: 718,
+                upvotesGiven: 54,
+                commentsPosted: 19,
+                storiesSubmitted: 3,
+                bookmarksSaved: 26,
+                searchesRun: 31,
+                storiesHidden: 12,
+                deepestThreadDepth: 11,
+                largestThreadComments: 428,
+                feedRefreshes: 89,
+                sessionsCount: 24,
+                lateNightSessions: 5,
+                firstUsedAt: Calendar.current.date(byAdding: .day, value: -30, to: today) ?? today,
+                lastActiveDay: dayFormatter.string(from: today),
+                currentStreakDays: 7,
+                longestStreakDays: 14,
+                totalActiveDays: 19,
+                lastSessionStartedAt: today
+            )
+        }
+    #endif
 }
