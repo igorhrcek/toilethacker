@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.3 - 2027-01-01
+
+- Rename refreshed README screenshots to bust GitHub image cache
+- Optimize app icon assets and cut IPA size by 80%
+
 ## v1.2.2 - 2027-01-01
 
 - Redesign App Icon picker as full-width list and fix icon state sync
