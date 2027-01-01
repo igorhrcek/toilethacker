@@ -8,6 +8,8 @@ public struct HNSearchQuery: Sendable, Equatable {
         case comment
         case askHN
         case showHN
+        case poll
+        case job
 
         public var id: String { rawValue }
 
@@ -18,6 +20,20 @@ public struct HNSearchQuery: Sendable, Equatable {
             case .comment: "Comments"
             case .askHN: "Ask HN"
             case .showHN: "Show HN"
+            case .poll: "Polls"
+            case .job: "Jobs"
+            }
+        }
+
+        public var systemImage: String {
+            switch self {
+            case .all: "square.grid.2x2"
+            case .story: "doc.text"
+            case .comment: "bubble.left.and.bubble.right"
+            case .askHN: "questionmark.bubble"
+            case .showHN: "sparkles"
+            case .poll: "chart.bar"
+            case .job: "briefcase"
             }
         }
 
@@ -28,6 +44,8 @@ public struct HNSearchQuery: Sendable, Equatable {
             case .comment: "comment"
             case .askHN: "ask_hn"
             case .showHN: "show_hn"
+            case .poll: "poll"
+            case .job: "job"
             }
         }
     }
@@ -107,24 +125,30 @@ public struct HNSearchQuery: Sendable, Equatable {
         self.hitsPerPage = hitsPerPage
     }
 
-    /// Parses power-user inline tokens (compatible with HACK syntax):
-    /// `#story`, `#comment`, `#ask`, `#show`, `@date`, `by:username`, `#author_username`, `points>100`
+    /// Parses power-user inline tokens (compatible with HACK / HN Algolia syntax):
+    /// `#story`, `#comment`, `#poll`, `#ask_hn`, `#show_hn`, `#job`, `@date`,
+    /// `@username`, `by:username`, `#author_username`, `points>100`
     public func resolved() -> HNSearchQuery {
         var copy = self
         let tokens = rawText.split(whereSeparator: \.isWhitespace).map(String.init)
         var remaining: [String] = []
+        var explicitKinds: Set<KindFilter> = []
 
         for token in tokens {
             let lower = token.lowercased()
             switch lower {
             case "#story", "#stories":
-                copy.kind = .story
+                explicitKinds.insert(.story)
             case "#comment", "#comments":
-                copy.kind = .comment
+                explicitKinds.insert(.comment)
+            case "#poll", "#polls":
+                explicitKinds.insert(.poll)
             case "#ask", "#ask_hn":
-                copy.kind = .askHN
+                explicitKinds.insert(.askHN)
             case "#show", "#show_hn":
-                copy.kind = .showHN
+                explicitKinds.insert(.showHN)
+            case "#job", "#jobs":
+                explicitKinds.insert(.job)
             case "@date", "@new", "@newest":
                 copy.sort = .date
             case "@relevance", "@popular":
@@ -134,6 +158,15 @@ public struct HNSearchQuery: Sendable, Equatable {
                     copy.author = String(token.dropFirst(3))
                 } else if lower.hasPrefix("#author_"), token.count > 8 {
                     copy.author = String(token.dropFirst(8))
+                } else if lower.hasPrefix("@"), token.count > 1 {
+                    let candidate = String(token.dropFirst(1))
+                    if candidate.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }) {
+                        copy.author = candidate
+                    } else {
+                        remaining.append(token)
+                    }
+                } else if lower.hasPrefix("points>="), let pts = Int(token.dropFirst(8)) {
+                    copy.minPoints = pts
                 } else if lower.hasPrefix("points>"), let pts = Int(token.dropFirst(7)) {
                     copy.minPoints = pts
                 } else {
@@ -141,6 +174,13 @@ public struct HNSearchQuery: Sendable, Equatable {
                 }
             }
         }
+
+        if explicitKinds.count == 1, let only = explicitKinds.first {
+            copy.kind = only
+        } else if explicitKinds.count > 1 {
+            copy.kind = .all
+        }
+
         copy.rawText = remaining.joined(separator: " ")
         return copy
     }

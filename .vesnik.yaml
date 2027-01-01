@@ -1,0 +1,34 @@
+provider: claude
+
+style:
+  preset: keepachangelog
+  product: "a fast, native Hacker News reader for iOS"
+  sections:
+    - New features
+    - Improvements
+    - Fixes
+  rules:
+    - "Always use normal hyphens (-) instead of em-dashes."
+    - "Avoid hype buzzwords like 120Hz or 120fps."
+    - "Keep items concise, clear, and focused on user-visible changes."
+
+github:
+  append_generated_notes: false
+
+changelog:
+  enabled: true
+  file: CHANGELOG.md
+
+breaking_bumps_minor: true
+max_bump: minor
+branch: main
+remote: origin
+
+packages:
+  - name: toilet-hacker
+    path: .
+    ecosystem: none
+    tag: "v{version}"
+    files:
+      - file: project.yml
+        regex: 'MARKETING_VERSION:\s*"(?P<v>[^"]+)"'

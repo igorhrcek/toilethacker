@@ -264,7 +264,10 @@ private struct AppearanceSettingsView: View {
             }
 
             Section {
-                HStack(spacing: 14) {
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3),
+                    spacing: 14
+                ) {
                     ForEach(AppSettings.AppIconChoice.allCases) { choice in
                         let selected = env.settings.appIcon == choice
                         Button {
@@ -282,10 +285,10 @@ private struct AppearanceSettingsView: View {
                                 }
                             }
                         } label: {
-                            VStack(spacing: 8) {
+                            VStack(spacing: 7) {
                                 ZStack(alignment: .bottomTrailing) {
                                     appIconPreview(for: choice)
-                                        .frame(width: 64, height: 64)
+                                        .frame(width: 66, height: 66)
                                         .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                                         .overlay {
                                             RoundedRectangle(cornerRadius: 15, style: .continuous)
@@ -306,21 +309,23 @@ private struct AppearanceSettingsView: View {
                                 }
 
                                 Text(choice.title)
-                                    .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                                    .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
                                     .foregroundStyle(selected ? palette.primaryText : palette.secondaryText)
                                     .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 4)
+                            .padding(.vertical, 2)
                         }
                         .buttonStyle(TactileButtonStyle(pressedScale: 0.95))
                         .accessibilityLabel("\(choice.title) app icon")
                     }
                 }
+                .padding(.vertical, 6)
             } header: {
                 Text("App Icon")
             } footer: {
-                Text("All icons support Light, Dark, and iOS Home Screen Tinted styles.")
+                Text("All 9 icons support Light, Dark, and iOS Home Screen Tinted styles.")
             }
 
             Section("Typography & Layout") {

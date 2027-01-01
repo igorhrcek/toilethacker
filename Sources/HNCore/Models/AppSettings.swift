@@ -8,6 +8,12 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public enum AppIconChoice: String, CaseIterable, Codable, Sendable, Identifiable {
         case codeRoll
+        case darkRoll
+        case stallHacker
+        case porcelainThrone
+        case theThinker
+        case cyberThrone
+        case tileTerminal
         case occupiedStall
         case classicY
 
@@ -16,6 +22,12 @@ public struct AppSettings: Codable, Sendable, Equatable {
         public var title: String {
             switch self {
             case .codeRoll: "Code Roll"
+            case .darkRoll: "Dark Roll"
+            case .stallHacker: "Stall Hacker"
+            case .porcelainThrone: "Throne"
+            case .theThinker: "The Thinker"
+            case .cyberThrone: "Cyber Throne"
+            case .tileTerminal: "Tile Terminal"
             case .occupiedStall: "Occupied Stall"
             case .classicY: "Classic Y"
             }
@@ -25,6 +37,12 @@ public struct AppSettings: Codable, Sendable, Equatable {
         public var alternateIconName: String? {
             switch self {
             case .codeRoll: nil
+            case .darkRoll: "AppIconDarkRoll"
+            case .stallHacker: "AppIconStallHacker"
+            case .porcelainThrone: "AppIconPorcelainThrone"
+            case .theThinker: "AppIconTheThinker"
+            case .cyberThrone: "AppIconCyberThrone"
+            case .tileTerminal: "AppIconTileTerminal"
             case .occupiedStall: "AppIconOccupiedStall"
             case .classicY: "AppIconClassicY"
             }
@@ -33,6 +51,12 @@ public struct AppSettings: Codable, Sendable, Equatable {
         public var previewAssetName: String {
             switch self {
             case .codeRoll: "IconPreviewCodeRoll"
+            case .darkRoll: "IconPreviewDarkRoll"
+            case .stallHacker: "IconPreviewStallHacker"
+            case .porcelainThrone: "IconPreviewPorcelainThrone"
+            case .theThinker: "IconPreviewTheThinker"
+            case .cyberThrone: "IconPreviewCyberThrone"
+            case .tileTerminal: "IconPreviewTileTerminal"
             case .occupiedStall: "IconPreviewOccupiedStall"
             case .classicY: "IconPreviewClassicY"
             }

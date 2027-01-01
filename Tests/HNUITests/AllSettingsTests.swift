@@ -241,10 +241,16 @@ struct AllSettingsTests {
 
     // MARK: - 3. Full Codable Round-Trip of Every Setting
 
-    @Test func appIconChoicesExposeThreeIconsWithAlternateNames() {
+    @Test func appIconChoicesExposeAllNineIconsWithAlternateNames() {
         let all = AppSettings.AppIconChoice.allCases
-        #expect(all == [.codeRoll, .occupiedStall, .classicY])
+        #expect(all.count == 9)
         #expect(AppSettings.AppIconChoice.codeRoll.alternateIconName == nil)
+        #expect(AppSettings.AppIconChoice.darkRoll.alternateIconName == "AppIconDarkRoll")
+        #expect(AppSettings.AppIconChoice.stallHacker.alternateIconName == "AppIconStallHacker")
+        #expect(AppSettings.AppIconChoice.porcelainThrone.alternateIconName == "AppIconPorcelainThrone")
+        #expect(AppSettings.AppIconChoice.theThinker.alternateIconName == "AppIconTheThinker")
+        #expect(AppSettings.AppIconChoice.cyberThrone.alternateIconName == "AppIconCyberThrone")
+        #expect(AppSettings.AppIconChoice.tileTerminal.alternateIconName == "AppIconTileTerminal")
         #expect(AppSettings.AppIconChoice.occupiedStall.alternateIconName == "AppIconOccupiedStall")
         #expect(AppSettings.AppIconChoice.classicY.alternateIconName == "AppIconClassicY")
     }

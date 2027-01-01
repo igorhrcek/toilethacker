@@ -170,5 +170,15 @@ struct CommentTreeAndFilterTests {
         #expect(query.sort == .date)
         #expect(query.author == "pg")
         #expect(query.minPoints == 150)
+
+        let pollQuery = HNSearchQuery(rawText: "languages #poll @dang points>=50").resolved()
+        #expect(pollQuery.rawText == "languages")
+        #expect(pollQuery.kind == .poll)
+        #expect(pollQuery.author == "dang")
+        #expect(pollQuery.minPoints == 50)
+
+        let combinedQuery = HNSearchQuery(rawText: "swift #story #comment").resolved()
+        #expect(combinedQuery.rawText == "swift")
+        #expect(combinedQuery.kind == .all)
     }
 }

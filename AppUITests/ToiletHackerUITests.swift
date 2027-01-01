@@ -189,6 +189,68 @@ final class ToiletHackerUITests: XCTestCase {
     }
 
     @MainActor
+    func testCaptureMarketingScreenshots() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let feedTab = app.tabBars.buttons["Feed"]
+        XCTAssertTrue(feedTab.waitForExistence(timeout: 15))
+        let firstStory = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'story-primary-'")
+        ).firstMatch
+        XCTAssertTrue(firstStory.waitForExistence(timeout: 15))
+        sleep(2)
+
+        // 1. Editorial Feed
+        captureScreenshot(app: app, named: "feed")
+
+        // 2. Open a rich discussion (tap the comments pill on the 2nd story for featured image + deep thread)
+        let commentPills = app.buttons.matching(
+            NSPredicate(format: "label ENDSWITH 'comments'")
+        )
+        let targetPill = commentPills.count > 1 ? commentPills.element(boundBy: 1) : commentPills.firstMatch
+        XCTAssertTrue(targetPill.waitForExistence(timeout: 8))
+        targetPill.tap()
+        sleep(5)
+        captureScreenshot(app: app, named: "comments")
+
+        // 3. Scroll slightly down for sticky toolbar + open anchored ••• comment menu
+        app.swipeUp()
+        sleep(1)
+        let optionsBtn = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'comment-options-'")
+        ).firstMatch
+        if optionsBtn.waitForExistence(timeout: 5) {
+            optionsBtn.tap()
+            sleep(1)
+        }
+        captureScreenshot(app: app, named: "comment-menu")
+
+        // Dismiss menu if open
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.25)).tap()
+        sleep(1)
+
+        // 4. Search with ergonomic 44pt filter bar & quick filters
+        app.tabBars.buttons["Search"].tap()
+        sleep(1)
+        captureScreenshot(app: app, named: "search")
+
+        // 5. Settings overview
+        app.tabBars.buttons["Settings"].tap()
+        sleep(1)
+        captureScreenshot(app: app, named: "settings")
+
+        // 6. Appearance (Live Preview, Story Style, Accents, and 9 App Icons)
+        let appearanceRow = app.staticTexts["Appearance"]
+        XCTAssertTrue(appearanceRow.waitForExistence(timeout: 5))
+        appearanceRow.tap()
+        sleep(1)
+        app.swipeUp()
+        sleep(1)
+        captureScreenshot(app: app, named: "appearance")
+    }
+
+    @MainActor
     private func captureScreenshot(app: XCUIApplication, named name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

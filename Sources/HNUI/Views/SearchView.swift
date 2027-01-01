@@ -1,13 +1,15 @@
 import HNCore
 import SwiftUI
 
-/// Instant Algolia-powered Hacker News search with clean filter chips and syntax shortcuts.
+/// Instant Algolia-powered Hacker News search with ergonomic 44pt filter controls,
+/// tappable quick filters, and an interactive Hacker News search syntax guide.
 public struct SearchView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.colorScheme) private var systemColorScheme
 
     @State private var viewModel = SearchViewModel()
     @State private var selectedThread: HNItem?
+    @State private var isShowingSyntaxGuide = false
 
     public init() {}
 
@@ -18,6 +20,95 @@ public struct SearchView: View {
     private var typography: ThemeTypography {
         ThemeTypography(settings: env.settings)
     }
+
+    private struct QuickSearchPreset: Identifiable {
+        let id: String
+        let title: String
+        let token: String
+        let icon: String
+        let description: String
+        let autoRun: Bool
+    }
+
+    private static let quickPresets: [QuickSearchPreset] = [
+        QuickSearchPreset(
+            id: "story",
+            title: "Stories",
+            token: "#story",
+            icon: "doc.text",
+            description: "Stories only",
+            autoRun: true
+        ),
+        QuickSearchPreset(
+            id: "comment",
+            title: "Comments",
+            token: "#comment",
+            icon: "bubble.left.and.bubble.right",
+            description: "Comments only",
+            autoRun: true
+        ),
+        QuickSearchPreset(
+            id: "ask",
+            title: "Ask HN",
+            token: "#ask_hn",
+            icon: "questionmark.bubble",
+            description: "Ask HN threads",
+            autoRun: true
+        ),
+        QuickSearchPreset(
+            id: "show",
+            title: "Show HN",
+            token: "#show_hn",
+            icon: "sparkles",
+            description: "Show HN launches",
+            autoRun: true
+        ),
+        QuickSearchPreset(
+            id: "poll",
+            title: "Polls",
+            token: "#poll",
+            icon: "chart.bar",
+            description: "Polls only",
+            autoRun: true
+        ),
+        QuickSearchPreset(
+            id: "job",
+            title: "Jobs",
+            token: "#job",
+            icon: "briefcase",
+            description: "YC Jobs only",
+            autoRun: true
+        ),
+        QuickSearchPreset(
+            id: "date",
+            title: "Newest",
+            token: "@date",
+            icon: "clock",
+            description: "Sort newest first",
+            autoRun: true
+        ),
+        QuickSearchPreset(
+            id: "points",
+            title: "200+ Points",
+            token: "points>200",
+            icon: "arrow.up.circle",
+            description: "Minimum points threshold",
+            autoRun: true
+        ),
+    ]
+
+    private static let syntaxOperators: [(token: String, description: String)] = [
+        ("#story", "Stories only"),
+        ("#comment", "Comments only"),
+        ("#story #comment", "Both stories and comments"),
+        ("#poll", "Polls only"),
+        ("#ask_hn", "Ask HN discussions only"),
+        ("#show_hn", "Show HN launches only"),
+        ("#job", "YC Jobs only"),
+        ("@date", "Sort results newest first"),
+        ("@username", "Filter by author (or by:username)"),
+        ("points>100", "Minimum points threshold"),
+    ]
 
     public var body: some View {
         NavigationStack {
@@ -32,11 +123,38 @@ public struct SearchView: View {
                 .searchable(
                     text: $viewModel.queryText,
                     placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: "Stories, comments, by:user, points>100"
+                    prompt: "Stories, comments, #poll, @user, points>100"
                 )
             #else
-                .searchable(text: $viewModel.queryText, prompt: "Stories, comments, by:user, points>100")
+                .searchable(
+                    text: $viewModel.queryText,
+                    prompt: "Stories, comments, #poll, @user, points>100"
+                )
             #endif
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
+                            isShowingSyntaxGuide = true
+                        } label: {
+                            Image(systemName: "info.circle")
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(palette.primaryText)
+                        }
+                        .accessibilityLabel("Search syntax guide")
+                    }
+                }
+                .sheet(isPresented: $isShowingSyntaxGuide) {
+                    SearchSyntaxGuideSheet(
+                        operators: Self.syntaxOperators,
+                        palette: palette
+                    ) { token in
+                        isShowingSyntaxGuide = false
+                        insertToken(token, autoRun: !token.contains("username"))
+                    }
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+                }
                 .onChange(of: viewModel.queryText) { _, _ in
                     viewModel.scheduleSearch(using: env)
                 }
@@ -52,72 +170,109 @@ public struct SearchView: View {
         }
     }
 
+    // MARK: - Ergonomic 44pt Filter Controls
+
     private var filterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Menu {
-                    ForEach(HNSearchQuery.KindFilter.allCases) { kind in
-                        Button(kind.title) {
-                            viewModel.kind = kind
-                            Task { await viewModel.submitImmediate(using: env) }
-                        }
+        HStack(spacing: 8) {
+            Menu {
+                ForEach(HNSearchQuery.KindFilter.allCases) { kind in
+                    Button {
+                        PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
+                        viewModel.kind = kind
+                        Task { await viewModel.submitImmediate(using: env) }
+                    } label: {
+                        Label(
+                            kind.title,
+                            systemImage: kind == viewModel.kind ? "checkmark" : kind.systemImage
+                        )
                     }
-                } label: {
-                    chipLabel(viewModel.kind.title, icon: "doc.text", active: viewModel.kind != .story)
                 }
-
-                Menu {
-                    ForEach(HNSearchQuery.SortOrder.allCases) { sort in
-                        Button(sort.title) {
-                            viewModel.sort = sort
-                            Task { await viewModel.submitImmediate(using: env) }
-                        }
-                    }
-                } label: {
-                    chipLabel(
-                        viewModel.sort.title,
-                        icon: "arrow.up.arrow.down",
-                        active: viewModel.sort == .date
-                    )
-                }
-
-                Menu {
-                    ForEach(HNSearchQuery.TimeRange.allCases) { range in
-                        Button(range.title) {
-                            viewModel.timeRange = range
-                            Task { await viewModel.submitImmediate(using: env) }
-                        }
-                    }
-                } label: {
-                    chipLabel(
-                        viewModel.timeRange.title,
-                        icon: "calendar",
-                        active: viewModel.timeRange != .allTime
-                    )
-                }
+            } label: {
+                filterPill(
+                    viewModel.kind.title,
+                    icon: viewModel.kind.systemImage,
+                    active: viewModel.kind != .story
+                )
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .accessibilityLabel("Filter type: \(viewModel.kind.title)")
+
+            Menu {
+                ForEach(HNSearchQuery.SortOrder.allCases) { sort in
+                    Button {
+                        PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
+                        viewModel.sort = sort
+                        Task { await viewModel.submitImmediate(using: env) }
+                    } label: {
+                        Label(
+                            sort.title,
+                            systemImage: sort == viewModel.sort ? "checkmark" : "arrow.up.arrow.down"
+                        )
+                    }
+                }
+            } label: {
+                filterPill(
+                    viewModel.sort.title,
+                    icon: "arrow.up.arrow.down",
+                    active: viewModel.sort == .date
+                )
+            }
+            .accessibilityLabel("Sort order: \(viewModel.sort.title)")
+
+            Menu {
+                ForEach(HNSearchQuery.TimeRange.allCases) { range in
+                    Button {
+                        PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
+                        viewModel.timeRange = range
+                        Task { await viewModel.submitImmediate(using: env) }
+                    } label: {
+                        Label(
+                            range.title,
+                            systemImage: range == viewModel.timeRange ? "checkmark" : "calendar"
+                        )
+                    }
+                }
+            } label: {
+                filterPill(
+                    viewModel.timeRange.title,
+                    icon: "calendar",
+                    active: viewModel.timeRange != .allTime
+                )
+            }
+            .accessibilityLabel("Time range: \(viewModel.timeRange.title)")
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .background(palette.background)
     }
 
-    private func chipLabel(_ title: String, icon: String, active: Bool) -> some View {
+    private func filterPill(_ title: String, icon: String, active: Bool) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.system(size: 11, weight: .semibold))
-            Text(title)
                 .font(.system(size: 12.5, weight: .semibold))
+            Text(title)
+                .font(.system(size: 13.5, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
             Image(systemName: "chevron.down")
-                .font(.system(size: 9, weight: .bold))
+                .font(.system(size: 9.5, weight: .bold))
+                .opacity(0.75)
         }
         .foregroundStyle(active ? palette.accent : palette.primaryText)
-        .padding(.horizontal, 11)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 40)
         .background(
-            Capsule().fill(active ? palette.accent.opacity(0.14) : palette.surface)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(active ? palette.accent.opacity(0.14) : palette.surface)
         )
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(active ? palette.accent.opacity(0.35) : palette.separator, lineWidth: 0.75)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
+
+    // MARK: - Search Results & Landing
 
     @ViewBuilder
     private var contentBody: some View {
@@ -244,8 +399,57 @@ public struct SearchView: View {
     private var emptySearchLanding: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Quick Filters")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(palette.secondaryText)
+
+                    LazyVGrid(
+                        columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2),
+                        alignment: .leading,
+                        spacing: 8
+                    ) {
+                        ForEach(Self.quickPresets) { preset in
+                            Button {
+                                insertToken(preset.token, autoRun: preset.autoRun)
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: preset.icon)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(palette.accent)
+                                        .frame(width: 20)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(preset.title)
+                                            .font(.system(size: 13.5, weight: .semibold))
+                                            .foregroundStyle(palette.primaryText)
+                                            .lineLimit(1)
+                                        Text(preset.token)
+                                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                            .foregroundStyle(palette.tertiaryText)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .fill(palette.surface)
+                                )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .strokeBorder(palette.separator, lineWidth: 0.5)
+                                }
+                            }
+                            .buttonStyle(TactileButtonStyle(pressedScale: 0.96))
+                            .accessibilityLabel("\(preset.title), \(preset.token)")
+                        }
+                    }
+                }
+
                 if !viewModel.recentQueries.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("Recent")
                                 .font(.system(size: 13, weight: .semibold))
@@ -263,7 +467,7 @@ public struct SearchView: View {
                                 viewModel.queryText = recent
                                 Task { await viewModel.submitImmediate(using: env) }
                             } label: {
-                                HStack {
+                                HStack(spacing: 10) {
                                     Image(systemName: "clock")
                                         .font(.system(size: 13))
                                         .foregroundStyle(palette.tertiaryText)
@@ -272,7 +476,8 @@ public struct SearchView: View {
                                         .foregroundStyle(palette.primaryText)
                                     Spacer()
                                 }
-                                .padding(.vertical, 6)
+                                .frame(minHeight: 38)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
@@ -280,17 +485,28 @@ public struct SearchView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Power Search Shortcuts")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(palette.secondaryText)
-                    shortcutRow("by:pg", description: "Filter by Hacker News author")
-                    shortcutRow("points>200", description: "Minimum points threshold")
-                    shortcutRow("@date", description: "Sort results newest first")
-                    shortcutRow("#comment", description: "Search comments instead of stories")
+                    HStack {
+                        Text("Search Operators")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(palette.secondaryText)
+                        Spacer()
+                        Text("Tap to insert")
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.tertiaryText)
+                    }
+
+                    ForEach(Self.syntaxOperators, id: \.token) { op in
+                        Button {
+                            insertToken(op.token, autoRun: !op.token.contains("username"))
+                        } label: {
+                            shortcutRow(op.token, description: op.description)
+                        }
+                        .buttonStyle(TactileButtonStyle(pressedScale: 0.98))
+                    }
                 }
                 .padding(14)
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(palette.surface)
                 )
             }
@@ -301,19 +517,94 @@ public struct SearchView: View {
     private func shortcutRow(_ token: String, description: String) -> some View {
         HStack(spacing: 12) {
             Text(token)
-                .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .foregroundStyle(palette.accent)
                 .padding(.horizontal, 8)
-                .padding(.vertical, 3.5)
-                .frame(width: 102, alignment: .leading)
+                .padding(.vertical, 5)
+                .frame(width: 128, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(palette.elevatedSurface)
                 )
             Text(description)
-                .font(.system(size: 13))
+                .font(.system(size: 13.5))
                 .foregroundStyle(palette.secondaryText)
-            Spacer()
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 4)
+            Image(systemName: "plus.circle")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(palette.tertiaryText)
+        }
+        .frame(minHeight: 36)
+        .contentShape(Rectangle())
+    }
+
+    private func insertToken(_ rawToken: String, autoRun: Bool) {
+        PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
+        let insertValue = rawToken == "@username" ? "@" : rawToken
+        let trimmed = viewModel.queryText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            viewModel.queryText = insertValue + (rawToken == "@username" ? "" : " ")
+        } else if !trimmed.lowercased().contains(insertValue.lowercased()) {
+            viewModel.queryText = "\(trimmed) \(insertValue)" + (rawToken == "@username" ? "" : " ")
+        }
+        if autoRun {
+            Task { await viewModel.submitImmediate(using: env) }
+        }
+    }
+}
+
+private struct SearchSyntaxGuideSheet: View {
+    let operators: [(token: String, description: String)]
+    let palette: ThemePalette
+    let onSelectToken: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(operators, id: \.token) { op in
+                        Button {
+                            onSelectToken(op.token)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Text(op.token)
+                                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(palette.accent)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .fill(palette.accent.opacity(0.14))
+                                    )
+                                Text(op.description)
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(palette.primaryText)
+                                Spacer()
+                                Image(systemName: "plus.circle")
+                                    .font(.system(size: 15))
+                                    .foregroundStyle(palette.tertiaryText)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                } header: {
+                    Text("Tap any filter to add it to your search")
+                } footer: {
+                    Text("Combine operators freely, e.g. \"#story @pg points>200\" or \"#poll @date\".")
+                }
+            }
+            .navigationTitle("Search Syntax")
+            #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+            #endif
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
         }
     }
 }

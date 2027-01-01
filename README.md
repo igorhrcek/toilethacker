@@ -37,12 +37,16 @@
 <table>
   <tr>
     <td align="center">
+      <img src="docs/screenshots/search.png" width="250" alt="Power Search with ergonomic filter controls and quick operators" /><br />
+      <sub><b>Power Search & Filters</b></sub>
+    </td>
+    <td align="center">
       <img src="docs/screenshots/settings.png" width="250" alt="Clean four-group Settings overview" /><br />
       <sub><b>Uncluttered Settings</b></sub>
     </td>
     <td align="center">
-      <img src="docs/screenshots/appearance.png" width="250" alt="Live Appearance preview with custom accent colors" /><br />
-      <sub><b>Live Customization</b></sub>
+      <img src="docs/screenshots/appearance.png" width="250" alt="9 selectable Light, Dark, and Tinted app icons and typography controls" /><br />
+      <sub><b>9 Custom App Icons</b></sub>
     </td>
   </tr>
 </table>
@@ -62,12 +66,13 @@ Most Hacker News apps force an uncomfortable trade-off: either stripped-down rea
 
 ### ⚡ Fast by Default
 - **Instant Cold Start** - Local SQLite WAL snapshots paint your feed immediately on launch before refreshing in the background.
-- **Fast Full Threads** - Hybrid Algolia + Firebase loading fetches entire discussions in a single shot while preserving exact Hacker News ordering and highlighting brand-new comments since your last visit.
+- **Fast Full Threads** - Hybrid HN web + Algolia + Firebase loading fetches entire discussions with exact Hacker News ordering, preserves `[flagged]` / `[deleted]` subtrees, highlights brand-new comments since your last visit, and lets you tap `N New` in the header to jump right to them.
 - **Zero-WebView Rendering** - Custom linear-time HTML parsing turns Hacker News comments, links, quotes, italics, and dedented code blocks into crisp native typography without main-thread stalls.
 - **Native Short-Pull Swipes** - Smooth swipe-right (Upvote / Save) and swipe-left (Reply / Collapse to Top) actions with calibrated haptics and zero vertical scroll interference.
 
 ### 💬 Crafted for Deep Discussions
 - **Razor-Thin Thread Rails** - Clean color-coded nesting rails, compact reply indentation (adjustable down to 4pt), and per-comment hairline dividers.
+- **Configurable Reply Depth & New Comment Highlights** - Limit default comment nesting (`Show All` or `1-5 Levels`) with inline `N more replies` rows, and choose between tinted row + `NEW` badge, badge-only, or off for unread replies.
 - **Anchored Liquid Glass Action Menu** - Tap `•••` on any comment for an instant pull-down menu with icons: Upvote, Save, Reply, Parent Comment peek, Author Profile, Select Text, Copy, Share, Collapse to Top, and Edit/Delete/Flag.
 - **Sticky Discussion Toolbar** - As you scroll deep into a thread, one-tap **Read Article**, **Upvote**, and **Save** controls smoothly appear in the top bar so you never lose your place.
 - **Half-Sheet Reply & Floating Comment Button** - Add a comment anytime from the floating glass compose button using a half-height reply sheet that keeps the thread visible above, plus instant tap-to-collapse, Collapse to Top, and in-thread search.
@@ -84,7 +89,7 @@ Four logical sections - **Appearance**, **Reading & Navigation**, **Focus & Filt
 - **Any Accent Color** - 6 hand-picked palettes or a full custom color picker that themes the entire app.
 - **Typography & Spacing** - 4 typefaces (*San Francisco*, *New York*, *Rounded*, *Monospace*), adjustable headline weight, and visual `+/-` controls for text scale, row padding, line spacing, and reply indent.
 - **Story Styles & Featured Images** - Choose between **Compact** (dense text-only), **Standard** (full metadata in the feed + featured article preview image inside discussions), and **Full** (featured article preview images in both the feed and discussions).
-- **Site Icons & App Icons** - Independent Site Icon **Size** (*Hidden*, *Small*, *Large*) and **Style** (*Full Color*, *Monochrome*) options, plus 3 selectable Home Screen app icons (*Code Roll*, *Occupied Stall*, *Classic Y*) with full Light, Dark, and iOS Tinted support.
+- **Site Icons & 9 App Icons** - Independent Site Icon **Size** (*Hidden*, *Small*, *Large*) and **Style** (*Full Color*, *Monochrome*) options, plus 9 selectable Home Screen app icons (*Code Roll*, *Dark Roll*, *Stall Hacker*, *Throne*, *The Thinker*, *Cyber Throne*, *Tile Terminal*, *Occupied Stall*, and *Classic Y*) with full Light, Dark, and iOS Tinted support.
 - **Configurable Safari Link Takeover** - Native Safari Web Extension for `news.ycombinator.com` with **Auto**, **Banner**, and **Off** modes, back-button loop protection, and per-type toggles (Stories & Comments, User Profiles, Feeds) right inside Safari.
 - **Focus & Filters** - Word-boundary-safe **Block AI Posts** filter (zero false positives), Hide Visited Stories, mindful pagination (disable infinite scroll), muted keywords/domains/users, and 1-tap `archive.today` / Wayback Machine snapshots.
 - **12 Feeds & Power Search** - Top, Best, New, Ask, Show, Jobs, Active, Classic, Second Chance Pool, Yesterday, 100+ Points, and 300+ Points, plus Algolia search with `by:`, `points>`, `@date`, and `#comment` filters.

@@ -18,7 +18,28 @@
     },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "vesnik": "vesnik"
+      }
+    },
+    "vesnik": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796497622,
+        "narHash": "sha256-enHJiH4pTVmn3marfxRaPHWkU4v3gRrsgNjWnAlw8VI=",
+        "owner": "nklmilojevic",
+        "repo": "vesnik",
+        "rev": "081b5220eee98acbb25eac34c671d4e492b84261",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nklmilojevic",
+        "repo": "vesnik",
+        "type": "github"
       }
     }
   },
