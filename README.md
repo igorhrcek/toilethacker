@@ -110,7 +110,7 @@ Turn every reading session into delightfully absurd metrics - available right in
 
 ### 🎨 Deep Customization, Zero Clutter
 Five logical sections - **Appearance**, **App Icon**, **Reading & Navigation**, **Focus & Filters**, and **Data & Storage** - backed by a real-time **Live Preview**:
-- **5 Curated Surfaces** - System, Light, warm Paper, Dark, and true OLED Black, plus optional Softer Text Contrast.
+- **54 Reading-First Themes & Light/Dark Pairing** - 4 built-in classics (*Default Light*, *Paper*, *Default Dark*, *OLED Black*) plus all 50 iconic editor themes (*Dracula*, *Catppuccin*, *Nord*, *Tokyo Night*, *Gruvbox*, *Solarized*, *Rose Pine*, *Kanagawa*, *Monokai*, *One Dark Pro*, and more). Pick separate **Light** and **Dark** themes for Auto switching, with WCAG-calibrated body contrast, theme-matched thread rails, and optional Softer Text Contrast.
 - **Any Accent Color** - 6 hand-picked palettes or a full custom color picker that themes the entire app.
 - **Typography & Spacing** - 4 typefaces (*San Francisco*, *New York*, *Rounded*, *Monospace*), adjustable headline weight, and visual `+/-` controls for text scale, row padding, line spacing, and reply indent.
 - **Story Styles & Featured Images** - Choose between **Compact** (dense layout with optional Small/Large favicons), **Standard** (full metadata in the feed + featured article preview image inside discussions), and **Full** (site name -> featured image -> headline in the feed and discussions).

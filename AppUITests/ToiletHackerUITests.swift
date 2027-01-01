@@ -333,6 +333,31 @@ final class ToiletHackerUITests: XCTestCase {
     }
 
     @MainActor
+    func testThemeGallerySelectionAndPreview() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let settingsTab = app.tabBars.buttons["Settings"]
+        XCTAssertTrue(settingsTab.waitForExistence(timeout: 15))
+        settingsTab.tap()
+
+        let appearanceRow = app.staticTexts["Appearance"]
+        XCTAssertTrue(appearanceRow.waitForExistence(timeout: 5))
+        appearanceRow.tap()
+
+        let darkThemeRow = app.staticTexts["Dark Theme"]
+        XCTAssertTrue(darkThemeRow.waitForExistence(timeout: 5))
+        darkThemeRow.tap()
+
+        let dracula = app.buttons["theme-card-dracula"]
+        XCTAssertTrue(dracula.waitForExistence(timeout: 5))
+        dracula.tap()
+        sleep(1)
+        captureScreenshot(app: app, named: "theme-gallery-dracula")
+        XCTAssertTrue(dracula.isSelected, "Dracula theme must be selected")
+    }
+
+    @MainActor
     private func captureScreenshot(app: XCUIApplication, named name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

@@ -269,6 +269,10 @@ struct AllSettingsTests {
         let store = try SQLiteStore(path: ":memory:")
         var s = AppSettings()
         s.appIcon = .occupiedStall
+        s.appearanceMode = .dark
+        s.lightThemeID = "catppuccin-latte"
+        s.darkThemeID = "dracula"
+        s.useThemeAccent = false
         s.theme = .paper
         s.mutedTextContrast = true
         s.accent = .custom
@@ -619,5 +623,55 @@ struct AllSettingsTests {
         #expect(succeeded == true)
         #expect(targetEnv.settings == saved)
         #expect(targetEnv.toast?.text == "Settings restored from backup")
+    }
+
+    @Test func separateLightDarkThemePairingAndThemeAccentOverride() throws {
+        var settings = AppSettings()
+        settings.appearanceMode = .system
+        settings.lightThemeID = "catppuccin-latte"
+        settings.darkThemeID = "dracula"
+        settings.useThemeAccent = true
+
+        let lightPalette = ThemePalette.resolve(settings: settings, systemColorScheme: .light)
+        let darkPalette = ThemePalette.resolve(settings: settings, systemColorScheme: .dark)
+
+        let latte = try #require(ThemeCatalog.byID["catppuccin-latte"])
+        let dracula = try #require(ThemeCatalog.byID["dracula"])
+
+        #expect(lightPalette.isDark == false)
+        #expect(lightPalette.background.toHexRGB() == latte.light.background)
+        #expect(lightPalette.accent.toHexRGB() == latte.light.accent)
+
+        #expect(darkPalette.isDark == true)
+        #expect(darkPalette.background.toHexRGB() == dracula.dark.background)
+        #expect(darkPalette.accent.toHexRGB() == dracula.dark.accent)
+
+        // Overriding accent disables theme's signature accent cleanly
+        settings.useThemeAccent = false
+        settings.accent = .emerald
+        let overridden = ThemePalette.resolve(settings: settings, systemColorScheme: .dark)
+        #expect(overridden.background.toHexRGB() == dracula.dark.background)
+        #expect(overridden.accent.toHexRGB() == ThemePalette.accentColor(for: .emerald).toHexRGB())
+
+        // Forced mode ignores system color scheme
+        settings.appearanceMode = .light
+        #expect(settings.resolvedPreferredColorScheme == .light)
+        let forcedLight = ThemePalette.resolve(settings: settings, systemColorScheme: .dark)
+        #expect(forcedLight.isDark == false)
+        #expect(forcedLight.background.toHexRGB() == latte.light.background)
+    }
+
+    @Test func legacyThemeModeMigratesToLightDarkPairing() throws {
+        let oledJSON = Data(#"{"theme":"oledBlack"}"#.utf8)
+        let oledSettings = try JSONDecoder().decode(AppSettings.self, from: oledJSON)
+        #expect(oledSettings.appearanceMode == .dark)
+        #expect(oledSettings.darkThemeID == "oled-black")
+        #expect(oledSettings.resolvedPreferredColorScheme == .dark)
+
+        let paperJSON = Data(#"{"theme":"paper"}"#.utf8)
+        let paperSettings = try JSONDecoder().decode(AppSettings.self, from: paperJSON)
+        #expect(paperSettings.appearanceMode == .light)
+        #expect(paperSettings.lightThemeID == "paper")
+        #expect(paperSettings.resolvedPreferredColorScheme == .light)
     }
 }

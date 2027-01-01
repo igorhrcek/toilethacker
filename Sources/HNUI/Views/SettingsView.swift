@@ -24,11 +24,12 @@ public struct SettingsView: View {
                     } label: {
                         settingsHubRow(
                             title: "Appearance",
-                            subtitle: "\(env.settings.theme.title) · \(env.settings.font.title)",
+                            subtitle: appearanceSummary,
                             icon: "paintbrush.fill",
                             color: palette.accent
                         )
                     }
+                    .listRowBackground(palette.surface)
 
                     NavigationLink {
                         AppIconSettingsView()
@@ -40,6 +41,7 @@ public struct SettingsView: View {
                             color: palette.accent
                         )
                     }
+                    .listRowBackground(palette.surface)
 
                     NavigationLink {
                         ReadingSettingsView()
@@ -51,6 +53,7 @@ public struct SettingsView: View {
                             color: palette.accent
                         )
                     }
+                    .listRowBackground(palette.surface)
 
                     NavigationLink {
                         FiltersSettingsView()
@@ -62,6 +65,7 @@ public struct SettingsView: View {
                             color: palette.accent
                         )
                     }
+                    .listRowBackground(palette.surface)
 
                     NavigationLink {
                         DataSettingsView(isShowingImportExport: $isShowingImportExport)
@@ -76,6 +80,7 @@ public struct SettingsView: View {
                             color: palette.accent
                         )
                     }
+                    .listRowBackground(palette.surface)
                 } header: {
                     Text("Preferences")
                 }
@@ -89,10 +94,12 @@ public struct SettingsView: View {
                             .foregroundStyle(palette.tertiaryText)
                             .monospacedDigit()
                     }
+                    .listRowBackground(palette.surface)
                 } footer: {
                     Text("Built for speed and clarity. Zero tracking, zero telemetry.")
                 }
             }
+            .themedListChrome(palette: palette)
             .navigationTitle("Settings")
             .sheet(isPresented: $isShowingImportExport) {
                 ImportExportSheet()
@@ -100,6 +107,18 @@ public struct SettingsView: View {
             }
         }
         .tint(palette.accent)
+    }
+
+    private var appearanceSummary: String {
+        let light = ThemeCatalog.theme(forID: env.settings.lightThemeID, fallbackIsDark: false)
+        let dark = ThemeCatalog.theme(forID: env.settings.darkThemeID, fallbackIsDark: true)
+        let themeLabel: String = switch env.settings.appearanceMode {
+        case .light: light.name
+        case .dark: dark.name
+        case .system:
+            light.id == dark.id ? light.name : "\(light.name) / \(dark.name)"
+        }
+        return "\(themeLabel) · \(env.settings.font.title)"
     }
 
     private var filterSummary: String {
@@ -162,6 +181,22 @@ private struct AppearanceSettingsView: View {
         ThemeTypography(settings: env.settings)
     }
 
+    private var activeTheme: AppThemeDefinition {
+        env.settings.resolvedThemeSelection(systemIsDark: systemColorScheme == .dark).theme
+    }
+
+    private var lightTheme: AppThemeDefinition {
+        ThemeCatalog.theme(forID: env.settings.lightThemeID, fallbackIsDark: false)
+    }
+
+    private var darkTheme: AppThemeDefinition {
+        ThemeCatalog.theme(forID: env.settings.darkThemeID, fallbackIsDark: true)
+    }
+
+    private var isDarkCurrentlyActive: Bool {
+        env.settings.resolvedThemeSelection(systemIsDark: systemColorScheme == .dark).isDark
+    }
+
     private var customColorBinding: Binding<Color> {
         Binding(
             get: { Color(hex: env.settings.customAccentHex) },
@@ -169,6 +204,7 @@ private struct AppearanceSettingsView: View {
                 if let hex = newColor.toHexRGB() {
                     env.settings.customAccentHex = hex
                     env.settings.accent = .custom
+                    env.settings.useThemeAccent = false
                 }
             }
         )
@@ -225,10 +261,37 @@ private struct AppearanceSettingsView: View {
             }
 
             Section("Theme & Accent") {
-                Picker("Surface", selection: $env.settings.theme) {
-                    ForEach(AppSettings.ThemeMode.allCases) { mode in
+                Picker("Mode", selection: $env.settings.appearanceMode) {
+                    ForEach(AppSettings.AppearanceMode.allCases) { mode in
                         Text(mode.title).tag(mode)
                     }
+                }
+                .pickerStyle(.segmented)
+
+                NavigationLink {
+                    ThemeGalleryView(slot: .light)
+                } label: {
+                    themePairingRow(
+                        title: "Light Theme",
+                        theme: lightTheme,
+                        isDark: false,
+                        isActive: !isDarkCurrentlyActive
+                    )
+                }
+
+                NavigationLink {
+                    ThemeGalleryView(slot: .dark)
+                } label: {
+                    themePairingRow(
+                        title: "Dark Theme",
+                        theme: darkTheme,
+                        isDark: true,
+                        isActive: isDarkCurrentlyActive
+                    )
+                }
+
+                if !activeTheme.usesCustomAccentByDefault {
+                    Toggle("Use Theme Accent", isOn: $env.settings.useThemeAccent)
                 }
 
                 Toggle("Softer Text Contrast", isOn: $env.settings.mutedTextContrast)
@@ -247,15 +310,19 @@ private struct AppearanceSettingsView: View {
                             id: \.element.id
                         ) { index, accent in
                             let color = ThemePalette.accentColor(for: accent)
+                            let isSwatchSelected = (activeTheme.usesCustomAccentByDefault
+                                || !env.settings.useThemeAccent)
+                                && env.settings.accent == accent
                             Button {
                                 PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
                                 env.settings.accent = accent
+                                env.settings.useThemeAccent = false
                             } label: {
                                 ZStack {
                                     Circle()
                                         .fill(color)
                                         .frame(width: 28, height: 28)
-                                    if env.settings.accent == accent {
+                                    if isSwatchSelected {
                                         Circle()
                                             .strokeBorder(Color.primary, lineWidth: 2)
                                             .frame(width: 34, height: 34)
@@ -324,10 +391,41 @@ private struct AppearanceSettingsView: View {
                 }
             }
         }
+        .themedListChrome(palette: palette)
         .navigationTitle("Appearance")
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+
+    private func themePairingRow(
+        title: String,
+        theme: AppThemeDefinition,
+        isDark: Bool,
+        isActive: Bool
+    ) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .foregroundStyle(palette.primaryText)
+                    if isActive {
+                        Text("Active")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(palette.accent)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(palette.accent.opacity(0.14)))
+                    }
+                }
+                Text(theme.name)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(palette.secondaryText)
+            }
+            Spacer(minLength: 8)
+            ThemeSwatchPill(theme: theme, isDark: isDark)
+        }
+        .padding(.vertical, 2)
     }
 }
 
@@ -454,6 +552,7 @@ private struct SizingSpacingSettingsView: View {
                 }
             }
         }
+        .themedListChrome(palette: palette)
         .navigationTitle("Sizing & Spacing")
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -515,6 +614,11 @@ private struct SizingSpacingSettingsView: View {
 
 private struct ReadingSettingsView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.colorScheme) private var systemColorScheme
+
+    private var palette: ThemePalette {
+        ThemePalette.resolve(settings: env.settings, systemColorScheme: systemColorScheme)
+    }
 
     var body: some View {
         @Bindable var env = env
@@ -622,6 +726,7 @@ private struct ReadingSettingsView: View {
                 Text(help)
             }
         }
+        .themedListChrome(palette: palette)
         .navigationTitle("Reading & Navigation")
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -747,6 +852,11 @@ private struct SafariExtensionGuideView: View {
 
 private struct FiltersSettingsView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.colorScheme) private var systemColorScheme
+
+    private var palette: ThemePalette {
+        ThemePalette.resolve(settings: env.settings, systemColorScheme: systemColorScheme)
+    }
 
     var body: some View {
         @Bindable var env = env
@@ -796,6 +906,7 @@ private struct FiltersSettingsView: View {
                 }
             }
         }
+        .themedListChrome(palette: palette)
         .navigationTitle("Focus & Filters")
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -858,7 +969,12 @@ private struct StringListEditorView: View {
 
 private struct DataSettingsView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.colorScheme) private var systemColorScheme
     @Binding var isShowingImportExport: Bool
+
+    private var palette: ThemePalette {
+        ThemePalette.resolve(settings: env.settings, systemColorScheme: systemColorScheme)
+    }
 
     var body: some View {
         @Bindable var env = env
@@ -931,9 +1047,18 @@ private struct DataSettingsView: View {
                 }
             }
         }
+        .themedListChrome(palette: palette)
         .navigationTitle("Data & Storage")
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+}
+
+private extension View {
+    func themedListChrome(palette: ThemePalette) -> some View {
+        scrollContentBackground(.hidden)
+            .background(palette.background.ignoresSafeArea())
+            .environment(\.colorScheme, palette.isDark ? .dark : .light)
     }
 }

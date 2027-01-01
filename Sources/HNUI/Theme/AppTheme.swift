@@ -14,18 +14,77 @@ public struct ThemePalette: Sendable, Equatable {
     public let upvote: Color
     public let codeBackground: Color
     public let quoteBorder: Color
+    public let threadRails: [Color]
     public let isDark: Bool
+
+    public init(
+        background: Color,
+        surface: Color,
+        elevatedSurface: Color,
+        primaryText: Color,
+        secondaryText: Color,
+        tertiaryText: Color,
+        separator: Color,
+        accent: Color,
+        upvote: Color,
+        codeBackground: Color,
+        quoteBorder: Color,
+        threadRails: [Color] = [],
+        isDark: Bool
+    ) {
+        self.background = background
+        self.surface = surface
+        self.elevatedSurface = elevatedSurface
+        self.primaryText = primaryText
+        self.secondaryText = secondaryText
+        self.tertiaryText = tertiaryText
+        self.separator = separator
+        self.accent = accent
+        self.upvote = upvote
+        self.codeBackground = codeBackground
+        self.quoteBorder = quoteBorder
+        self.threadRails = threadRails
+        self.isDark = isDark
+    }
 
     public static func resolve(
         settings: AppSettings,
         systemColorScheme: ColorScheme
     ) -> ThemePalette {
-        resolve(
-            mode: settings.theme,
-            accent: settings.accent,
-            customAccentHex: settings.customAccentHex,
+        let selection = settings.resolvedThemeSelection(systemIsDark: systemColorScheme == .dark)
+        let tokens = selection.isDark ? selection.theme.dark : selection.theme.light
+        let usePaletteAccent = !selection.theme.usesCustomAccentByDefault && settings.useThemeAccent
+        let resolvedAccent = usePaletteAccent
+            ? Color(hex: tokens.accent)
+            : accentColor(for: settings.accent, customHex: settings.customAccentHex)
+        return resolve(
+            tokens: tokens,
+            accent: resolvedAccent,
             mutedContrast: settings.mutedTextContrast,
-            systemColorScheme: systemColorScheme
+            isDark: selection.isDark
+        )
+    }
+
+    public static func resolve(
+        tokens: ThemeVariantTokens,
+        accent: Color,
+        mutedContrast: Bool = false,
+        isDark: Bool
+    ) -> ThemePalette {
+        ThemePalette(
+            background: Color(hex: tokens.background),
+            surface: Color(hex: tokens.surface),
+            elevatedSurface: Color(hex: tokens.elevatedSurface),
+            primaryText: Color(hex: mutedContrast ? tokens.mutedPrimaryText : tokens.primaryText),
+            secondaryText: Color(hex: tokens.secondaryText),
+            tertiaryText: Color(hex: tokens.tertiaryText),
+            separator: Color(hex: tokens.separator),
+            accent: accent,
+            upvote: accent,
+            codeBackground: Color(hex: tokens.codeBackground),
+            quoteBorder: Color(hex: tokens.quoteBorder),
+            threadRails: tokens.rails.map { Color(hex: $0) },
+            isDark: isDark
         )
     }
 
@@ -36,76 +95,12 @@ public struct ThemePalette: Sendable, Equatable {
         mutedContrast: Bool = false,
         systemColorScheme: ColorScheme
     ) -> ThemePalette {
-        let accentColor = accentColor(for: accent, customHex: customAccentHex)
-        let effectiveDark: Bool = switch mode {
-        case .system: systemColorScheme == .dark
-        case .light, .paper: false
-        case .dark, .oledBlack: true
-        }
-
-        switch mode {
-        case .paper:
-            return ThemePalette(
-                background: Color(hex: 0xFAF6EE),
-                surface: Color(hex: 0xF2ECE0),
-                elevatedSurface: Color(hex: 0xEFE7D8),
-                primaryText: mutedContrast ? Color(hex: 0x453E36) : Color(hex: 0x241F1A),
-                secondaryText: Color(hex: 0x6F6558),
-                tertiaryText: Color(hex: 0x9B9082),
-                separator: Color(hex: 0xE5DCCB),
-                accent: accentColor,
-                upvote: accentColor,
-                codeBackground: Color(hex: 0xEDE5D5),
-                quoteBorder: Color(hex: 0xCBBFA9),
-                isDark: false
-            )
-        case .oledBlack:
-            return ThemePalette(
-                background: Color.black,
-                surface: Color(hex: 0x101114),
-                elevatedSurface: Color(hex: 0x181A1F),
-                primaryText: mutedContrast ? Color(hex: 0xC8CBD2) : Color(hex: 0xF5F5F7),
-                secondaryText: Color(hex: 0x989BA5),
-                tertiaryText: Color(hex: 0x666A75),
-                separator: Color(hex: 0x22252C),
-                accent: accentColor,
-                upvote: accentColor,
-                codeBackground: Color(hex: 0x14161B),
-                quoteBorder: Color(hex: 0x353944),
-                isDark: true
-            )
-        case .dark,
-             .system where effectiveDark:
-            return ThemePalette(
-                background: Color(hex: 0x121316),
-                surface: Color(hex: 0x1B1D22),
-                elevatedSurface: Color(hex: 0x23262D),
-                primaryText: mutedContrast ? Color(hex: 0xC9CCD4) : Color(hex: 0xF2F3F5),
-                secondaryText: Color(hex: 0x9A9EA8),
-                tertiaryText: Color(hex: 0x696D78),
-                separator: Color(hex: 0x282B33),
-                accent: accentColor,
-                upvote: accentColor,
-                codeBackground: Color(hex: 0x1E2027),
-                quoteBorder: Color(hex: 0x3C414E),
-                isDark: true
-            )
-        default:
-            return ThemePalette(
-                background: Color(hex: 0xFFFFFF),
-                surface: Color(hex: 0xF6F6F8),
-                elevatedSurface: Color(hex: 0xEFEFF2),
-                primaryText: mutedContrast ? Color(hex: 0x3A3C42) : Color(hex: 0x141416),
-                secondaryText: Color(hex: 0x64666F),
-                tertiaryText: Color(hex: 0x9A9CA6),
-                separator: Color(hex: 0xE9E9EE),
-                accent: accentColor,
-                upvote: accentColor,
-                codeBackground: Color(hex: 0xF2F3F5),
-                quoteBorder: Color(hex: 0xD2D4DC),
-                isDark: false
-            )
-        }
+        var settings = AppSettings()
+        settings.theme = mode
+        settings.accent = accent
+        settings.customAccentHex = customAccentHex
+        settings.mutedTextContrast = mutedContrast
+        return resolve(settings: settings, systemColorScheme: systemColorScheme)
     }
 
     public static func accentColor(
@@ -134,6 +129,9 @@ public struct ThemePalette: Sendable, Equatable {
         case .accent:
             return accent.opacity(isDark ? 0.6 : 0.5)
         case .multiColor:
+            if !threadRails.isEmpty {
+                return threadRails[(depth - 1) % threadRails.count].opacity(isDark ? 0.72 : 0.62)
+            }
             let rails: [Color] = isDark
                 ? [
                     Color(hex: 0xFF7A2F).opacity(0.65),
@@ -249,6 +247,22 @@ public extension AppSettings.ThemeMode {
         case .system: nil
         case .light, .paper: .light
         case .dark, .oledBlack: .dark
+        }
+    }
+}
+
+public extension AppSettings {
+    var resolvedPreferredColorScheme: ColorScheme? {
+        switch appearanceMode {
+        case .light: return .light
+        case .dark: return .dark
+        case .system:
+            let usesDefaultPairing = lightThemeID == ThemeCatalog.defaultLightID
+                && darkThemeID == ThemeCatalog.defaultDarkID
+            if usesDefaultPairing, theme != .system {
+                return theme.preferredColorScheme
+            }
+            return nil
         }
     }
 }

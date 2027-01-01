@@ -68,6 +68,22 @@ public struct AppSettings: Codable, Sendable, Equatable {
         }
     }
 
+    public enum AppearanceMode: String, CaseIterable, Codable, Sendable, Identifiable {
+        case system
+        case light
+        case dark
+
+        public var id: String { rawValue }
+
+        public var title: String {
+            switch self {
+            case .system: "Auto"
+            case .light: "Light"
+            case .dark: "Dark"
+            }
+        }
+    }
+
     public enum ThemeMode: String, CaseIterable, Codable, Sendable, Identifiable {
         case system
         case light
@@ -438,6 +454,10 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     // Appearance
     public var appIcon: AppIconChoice = .codeRoll
+    public var appearanceMode: AppearanceMode = .system
+    public var lightThemeID: String = ThemeCatalog.defaultLightID
+    public var darkThemeID: String = ThemeCatalog.defaultDarkID
+    public var useThemeAccent: Bool = true
     public var theme: ThemeMode = .system
     public var mutedTextContrast: Bool = false
     public var accent: AccentPalette = .hnOrange
@@ -502,6 +522,37 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var subtleHapticsOnly: Bool { hapticLevel == .subtle }
     public var tapCommentToCollapse: Bool { collapseBehavior == .tap }
 
+    /// Resolves the active `AppThemeDefinition` and effective Light/Dark polarity.
+    /// Honors legacy callers that mutate `theme` directly while preferring the new
+    /// `appearanceMode` + `lightThemeID` / `darkThemeID` pairing.
+    public func resolvedThemeSelection(systemIsDark: Bool) -> (theme: AppThemeDefinition, isDark: Bool) {
+        let usesDefaultPairing = appearanceMode == .system
+            && lightThemeID == ThemeCatalog.defaultLightID
+            && darkThemeID == ThemeCatalog.defaultDarkID
+        if usesDefaultPairing, theme != .system {
+            switch theme {
+            case .light:
+                return (ThemeCatalog.theme(forID: "default-light", fallbackIsDark: false), false)
+            case .paper:
+                return (ThemeCatalog.theme(forID: "paper", fallbackIsDark: false), false)
+            case .dark:
+                return (ThemeCatalog.theme(forID: "default-dark", fallbackIsDark: true), true)
+            case .oledBlack:
+                return (ThemeCatalog.theme(forID: "oled-black", fallbackIsDark: true), true)
+            case .system:
+                break
+            }
+        }
+
+        let isDark: Bool = switch appearanceMode {
+        case .system: systemIsDark
+        case .light: false
+        case .dark: true
+        }
+        let targetID = isDark ? darkThemeID : lightThemeID
+        return (ThemeCatalog.theme(forID: targetID, fallbackIsDark: isDark), isDark)
+    }
+
     public init() {}
 
     /// Backward-compatible decoding so previously persisted settings never break when new options are added.
@@ -509,6 +560,39 @@ public struct AppSettings: Codable, Sendable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         appIcon = try c.decodeIfPresent(AppIconChoice.self, forKey: .appIcon) ?? .codeRoll
         theme = try c.decodeIfPresent(ThemeMode.self, forKey: .theme) ?? .system
+        if let decodedMode = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearanceMode) {
+            appearanceMode = decodedMode
+            lightThemeID = try c.decodeIfPresent(String.self, forKey: .lightThemeID)
+                ?? ThemeCatalog.defaultLightID
+            darkThemeID = try c.decodeIfPresent(String.self, forKey: .darkThemeID)
+                ?? ThemeCatalog.defaultDarkID
+            useThemeAccent = try c.decodeIfPresent(Bool.self, forKey: .useThemeAccent) ?? true
+        } else {
+            // Migrate legacy single `theme` field cleanly to separate Light/Dark pairing.
+            switch theme {
+            case .system:
+                appearanceMode = .system
+                lightThemeID = ThemeCatalog.defaultLightID
+                darkThemeID = ThemeCatalog.defaultDarkID
+            case .light:
+                appearanceMode = .light
+                lightThemeID = "default-light"
+                darkThemeID = ThemeCatalog.defaultDarkID
+            case .paper:
+                appearanceMode = .light
+                lightThemeID = "paper"
+                darkThemeID = ThemeCatalog.defaultDarkID
+            case .dark:
+                appearanceMode = .dark
+                lightThemeID = ThemeCatalog.defaultLightID
+                darkThemeID = "default-dark"
+            case .oledBlack:
+                appearanceMode = .dark
+                lightThemeID = ThemeCatalog.defaultLightID
+                darkThemeID = "oled-black"
+            }
+            useThemeAccent = true
+        }
         mutedTextContrast = try c.decodeIfPresent(Bool.self, forKey: .mutedTextContrast) ?? false
         accent = try c.decodeIfPresent(AccentPalette.self, forKey: .accent) ?? .hnOrange
         customAccentHex = try c.decodeIfPresent(UInt32.self, forKey: .customAccentHex) ?? 0xFF6600
