@@ -1,70 +1,116 @@
+<div align="center">
+
+<img src="App/Assets.xcassets/AppIcon.appiconset/AppIcon-Light.png" width="112" height="112" alt="Toilet Hacker App Icon" />
+
 # Toilet Hacker
 
-A super high-performance, clean, and calm native **Hacker News** client for iOS 17+.
+**A blazingly fast, calm, and deeply customizable Hacker News client for iOS.**
 
-Built to match the power-user capabilities and customizability of **HACK** while replacing cluttered layouts and sprawling settings with crisp editorial typography, 120fps native performance, and four clear preference groups.
+*Built for 120Hz ProMotion speed, Apollo-grade tactile polish, and power-user control — without the cluttered UI or sprawling settings maze.*
+
+![Platform: iOS 17+](https://img.shields.io/badge/iOS-17%2B-000000?style=flat-square&logo=apple&logoColor=white)
+![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white)
+![120Hz ProMotion](https://img.shields.io/badge/Scrolling-120Hz%20Native-FF6600?style=flat-square)
+![Zero Tracking](https://img.shields.io/badge/Privacy-Zero%20Telemetry-10B981?style=flat-square)
+
+</div>
+
+---
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/feed.png" width="250" alt="Clean editorial Hacker News feed" /><br />
+      <sub><b>Editorial Feed</b></sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/comments.png" width="250" alt="Nested Hacker News discussion with thin thread rails" /><br />
+      <sub><b>120fps Discussions</b></sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/comment-menu.png" width="250" alt="Anchored Liquid Glass comment actions menu and sticky toolbar" /><br />
+      <sub><b>Anchored Actions & Sticky Bar</b></sub>
+    </td>
+  </tr>
+</table>
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/settings.png" width="250" alt="Clean four-group Settings overview" /><br />
+      <sub><b>Uncluttered Settings</b></sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/appearance.png" width="250" alt="Live Appearance preview with custom accent colors" /><br />
+      <sub><b>Live Customization</b></sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+---
+
+## Why Toilet Hacker?
+
+Most Hacker News apps force an uncomfortable trade-off: either stripped-down readers missing real power-user tools, or feature-packed clients buried under noisy UI and endless walls of toggles.
+
+**Toilet Hacker** gives you both: instant cold starts, silky native scrolling, tactile short-pull swipe gestures, interactive Home Screen widgets, and deep visual customization organized into **four crystal-clear preference groups**.
 
 ---
 
 ## Highlights
 
-### Performance First
-- **0ms Cold Start**: Local SQLite3 WAL-mode (`libsqlite3`, zero external dependencies) snapshots render your feed immediately on launch before the network refreshes.
-- **Hybrid Algolia + Firebase Thread Engine**: Fetches the entire comment tree in a single Algolia HTTP request while concurrently pulling Firebase `kids` ordering and brand-new comments — loading full discussions in milliseconds without losing HN's exact ranking.
-- **Flat Virtualized Comment Tree**: `CommentTreeEngine` flattens nested discussions into a linear array (`[FlatCommentRow]`) with off-main-thread HTML parsing, enabling silky 120fps ProMotion scrolling even on 1,000+ comment megathreads.
-- **Zero-WebView HTML Parser**: Linear-time `HNHTMLParser` handles HN's unclosed `<p>` tags, links, italics, inline `<code>`, dedented `<pre><code>` blocks, quotes (`>`), and HTML entities without `NSAttributedString(.html)` main-thread stalls.
+### ⚡ Built for 120Hz Speed
+- **0ms Cold Start** — Local SQLite WAL snapshots paint your feed immediately on launch before refreshing in the background.
+- **Instant Full Threads** — Hybrid Algolia + Firebase loading fetches entire discussions in a single shot while preserving exact Hacker News ordering and highlighting brand-new comments since your last visit.
+- **Zero-WebView Rendering** — Custom linear-time HTML parsing turns Hacker News comments, links, quotes, italics, and dedented code blocks into crisp native typography without main-thread stalls.
+- **Native UIKit Short-Pull Swipes** — Effortless 120fps swipe-right (Upvote / Save) and swipe-left (Reply / Collapse to Top) actions with calibrated haptics and zero vertical scroll interference.
 
-### Full Hacker News Account & Writing Support
-- **Sign In & Sign Up**: Direct `news.ycombinator.com/login` authentication and account creation (`creating=t`), with session cookies stored strictly in Apple Keychain.
-- **Submit Stories**: Post URLs, Ask HN, and Show HN with live 80-character title counting, URL validation, and auto-saved drafts.
-- **Comment, Reply, Edit & Delete**: Focused reply composer with collapsible parent context, HN formatting toolbar (italic, code, quote), and auto-saved drafts.
-- **Optimistic Voting & Actions**: Instant haptic feedback for Upvote/Unvote, Bookmark/Favorite, Hide, and Flag with clean rollback if the server rejects the request.
+### 💬 Crafted for Deep Discussions
+- **Razor-Thin Thread Rails** — Clean color-coded nesting rails, compact reply indentation (adjustable down to 4pt), and per-comment hairline dividers.
+- **Anchored Liquid Glass Action Menu** — Tap `•••` on any comment for an instant, zero-overhead pull-down menu with icons: Upvote, Save, Reply, Parent Comment peek, Author Profile, Select Text, Copy, Share, Collapse to Top, and Edit/Delete/Flag.
+- **Sticky Discussion Toolbar** — As you scroll deep into a thread, one-tap **Read Article**, **Upvote**, and **Save** controls smoothly appear in the top bar so you never lose your place.
+- **Thread Navigation** — Floating Previous/Next root comment jump bar, instant tap-to-collapse, Collapse to Top, and in-thread search with match stepping.
 
-### Clean UI & Thoughtful Settings (Zero Clutter)
-Instead of a chaotic wall of toggles, Settings are distilled into **4 clear groups** with a **live Appearance preview card**:
-1. **Appearance** — 5 curated themes (*System*, *Light*, *Paper*, *Dark*, *OLED Black*), 6 accent palettes, 4 typography styles (*San Francisco*, *New York*, *Rounded*, *Monospace*), text size offset, row density, favicons, and subtle depth-rail colors.
-2. **Reading & Gestures** — Default feed, In-App Safari / Safari Reader / External Browser, tap-to-collapse, floating prev/next root comment pill, ancestor context peek, customizable swipe gestures, and haptics.
-3. **Focus & Filters** — Word-boundary-safe **Block AI Posts** toggle (no false positives on "air", "mail", "daily", etc.), Hide Read Stories, Disable Infinite Scroll (mindful pagination), tracking-parameter stripping, muted keywords/domains/users, and a quiet **Review Filtered Stories** sheet.
-4. **Data & Cache** — Background thread prefetching, cache inspection & clearing, reading history, and 1-tap JSON backup/import (including HACK favorites ID arrays).
+### ✍️ Full Hacker News Account & Writing
+- **Sign In & Sign Up** directly with Hacker News — session credentials are stored strictly in Apple Keychain.
+- **Submit & Participate** — Post URLs, Ask HN, and Show HN with live character limits; write, edit, and delete comments with an HN formatting toolbar and auto-saved drafts.
+- **Complete Profile** — View your karma, join date, and all seven activity feeds (Submissions, Comment Threads, Favorite Stories & Comments, Upvoted Stories & Comments, and Hidden).
+- **Optimistic Interactions** — Instant tactile feedback for voting, bookmarking, hiding, and flagging with automatic rollback if a request fails.
 
-### All Feeds & Power Search
-- **Primary Feeds**: Top, Best, New, Ask, Show, Jobs
-- **More Feeds**: Active, Classic, Second Chance Pool, Yesterday, 100+ Points, 300+ Points
-- **Instant Algolia Search**: Filter chips (Stories / Comments / Ask / Show, Relevance / Newest, 24h / Week / Month / Year) plus power-user syntax (`by:pg`, `points>200`, `@date`, `#comment`) and in-thread search.
-- **Archive Snapshots**: 1-tap `archive.today` and Wayback Machine fallbacks for paywalled or dead links.
+### 🎨 Deep Customization, Zero Clutter
+Four logical sections — **Appearance**, **Reading & Navigation**, **Focus & Filters**, and **Data & Storage** — backed by a real-time **Live Preview**:
+- **5 Curated Surfaces** — System, Light, warm Paper, Dark, and true OLED Black, plus optional Softer Text Contrast.
+- **Any Accent Color** — 6 hand-picked palettes or a full custom color picker that themes the entire app.
+- **Typography & Spacing** — 4 typefaces (*San Francisco*, *New York*, *Rounded*, *Monospace*), adjustable headline weight, and visual `+/-` controls for text scale, row padding, line spacing, and reply indent.
+- **Site Icons** — Independent **Size** (*Hidden*, *Small*, *Large*) and **Style** (*Full Color*, *Monochrome*) options.
+- **Focus & Filters** — Word-boundary-safe **Block AI Posts** filter (zero false positives), Hide Visited Stories, mindful pagination (disable infinite scroll), muted keywords/domains/users, and 1-tap `archive.today` / Wayback Machine snapshots.
+- **12 Feeds & Power Search** — Top, Best, New, Ask, Show, Jobs, Active, Classic, Second Chance Pool, Yesterday, 100+ Points, and 300+ Points, plus Algolia search with `by:`, `points>`, `@date`, and `#comment` filters.
 
----
+### 🧩 Interactive Home Screen Widgets
+- **Medium** (2 stories) and **Large** (5 stories) Home Screen widgets for **Top**, **Best**, **New**, **Ask HN**, and **Show HN**.
+- Tap any headline on your Home Screen to jump straight into that story or discussion inside Toilet Hacker.
 
-## Project Architecture
-
-```text
-toilet-hacker/
-├── flake.nix                   # Reproducible Nix devShell (xcodegen, swiftformat, swiftlint, just, sqlite)
-├── Package.swift               # Swift 6 strict-concurrency package (HNCore, HNUI, ToiletHackerCLI, Tests)
-├── project.yml                 # XcodeGen specification
-├── ToiletHacker.xcodeproj/     # Generated iOS 17+ Xcode project
-├── App/                        # iOS @main app entry, Info.plist, Light/Dark/Tinted AppIcon assets
-├── Sources/
-│   ├── HNCore/                 # Networking, Auth, HTML/Page Parsers, SQLite WAL Store, Tree & Filter Engines
-│   ├── HNUI/                   # Clean SwiftUI views, Theme system, ViewModels, iOS Safari/Haptics bridges
-│   └── ToiletHackerCLI/        # Live HN benchmark & smoke-test CLI
-└── Tests/
-    ├── HNCoreTests/            # Parser, Auth/Write HTTP, SQLite, Hybrid Repository, Tree & Filter tests
-    └── HNUITests/              # ViewModel, Theme, Optimistic Rollback & Search-Expansion tests
-```
+### 🔒 Private by Design
+- Zero analytics, zero telemetry, zero third-party SDKs.
+- Automatic stripping of tracking parameters (`utm_*`, `fbclid`, `gclid`, etc.) before opening links.
+- 1-tap JSON backup & import for your settings and bookmarks (including HACK favorites arrays).
 
 ---
 
-## Development
+## Building & Running
 
-### With Nix (Recommended)
+All developer tools (`xcodegen`, `swiftformat`, `swiftlint`, `just`, `sqlite`) are bundled in [`flake.nix`](flake.nix).
+
 ```bash
+# Enter the reproducible dev shell
 nix develop
-just check      # builds Swift packages, runs full test suite, lints, and regenerates ToiletHacker.xcodeproj
-just smoke      # runs live Hacker News feed & hybrid thread benchmark
+
+# Run Swift build, full unit test suite, strict lint, and iOS Simulator build
+just check
+
+# Build an unsigned Release arm64 .ipa for sideloading (AltStore / SideStore)
+just ipa
 ```
 
-### Running on iOS (Simulator or Device)
-1. Open `ToiletHacker.xcodeproj` in Xcode 16+ (regenerate anytime with `nix develop --command xcodegen generate`).
-2. Select your Apple Developer signing team under **ToiletHacker → Signing & Capabilities** (for physical devices).
-3. Build & Run (`⌘R`) on any iOS 17+ iPhone or iPad simulator or device.
+Or open `ToiletHacker.xcodeproj` directly in Xcode 16+ (regenerate anytime with `just xcode`), choose your signing team, and press **⌘R** on any iOS 17+ iPhone or iPad.
