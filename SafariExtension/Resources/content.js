@@ -170,7 +170,7 @@
     }
   }
 
-  function applyBehavior(prefs) {
+  function applyBehavior(prefs, { allowRedirect = true } = {}) {
     const target = parseHNTarget(window.location.href);
     if (!target) {
       removeBanner();
@@ -191,6 +191,13 @@
     }
 
     if (prefs.mode === "redirect") {
+      // Never trigger an immediate redirect while the Safari extension popup is still open,
+      // otherwise Safari's "Open this page in Toilet Hacker?" prompt appears clipped behind the popup.
+      if (!allowRedirect) {
+        removeBanner();
+        return;
+      }
+
       // Loop guard: if the user already redirected on this URL in this tab and came back to Safari,
       // show the subtle banner instead of trapping them in a redirect loop.
       const guardKey = REDIRECT_GUARD_PREFIX + window.location.href;
@@ -215,7 +222,7 @@
     } catch {
       // Fall back to defaults
     }
-    applyBehavior(prefs);
+    applyBehavior(prefs, { allowRedirect: true });
   }
 
   if (typeof browser !== "undefined" && browser.runtime && browser.runtime.onMessage) {
@@ -223,11 +230,17 @@
       if (!message || typeof message !== "object") return;
       if (message.type === "openNow") {
         const target = parseHNTarget(window.location.href);
-        if (target) {
+        if (!target) return Promise.resolve({ ok: false });
+        // Delay navigation slightly so iOS Safari finishes dismissing the extension popup sheet
+        // before presenting the native "Open this page in Toilet Hacker?" confirmation dialog.
+        const delayMs = typeof message.delayMs === "number" ? message.delayMs : 450;
+        setTimeout(() => {
           window.location.href = target.deepLink;
-        }
+        }, delayMs);
+        return Promise.resolve({ ok: true });
       } else if (message.type === "settingsChanged" && message.prefs) {
-        applyBehavior({ ...DEFAULTS, ...message.prefs });
+        applyBehavior({ ...DEFAULTS, ...message.prefs }, { allowRedirect: false });
+        return Promise.resolve({ ok: true });
       }
     });
   }

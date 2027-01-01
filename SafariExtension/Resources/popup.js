@@ -76,7 +76,13 @@ async function init() {
     if (isHN) {
       openBtn.hidden = false;
       openBtn.addEventListener("click", async () => {
-        await browser.tabs.sendMessage(tab.id, { type: "openNow" });
+        openBtn.disabled = true;
+        openBtn.textContent = "Opening Toilet Hacker...";
+        try {
+          await browser.tabs.sendMessage(tab.id, { type: "openNow", delayMs: 450 });
+        } catch {
+          // Ignore messaging errors if page is not ready
+        }
         window.close();
       });
     } else {

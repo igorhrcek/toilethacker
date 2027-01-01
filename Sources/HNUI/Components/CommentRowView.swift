@@ -97,165 +97,166 @@ public struct CommentRowView: View {
         let verticalPad = isCollapsed
             ? min(typography.commentVerticalPadding, 13)
             : typography.commentVerticalPadding
+        let showRail = cappedDepth > 0 && railStyle != .off
 
-        HStack(alignment: .top, spacing: 10) {
-            if cappedDepth > 0, railStyle != .off {
+        VStack(alignment: .leading, spacing: isCollapsed ? 0 : 7) {
+            HStack(spacing: 6) {
+                if let author = row.item.author {
+                    Button {
+                        onTapAuthor(author)
+                    } label: {
+                        HStack(spacing: 3.5) {
+                            Image(systemName: "person")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(
+                                    (row.isOP || tintMetadataAccent)
+                                        ? palette.accent.opacity(0.85)
+                                        : palette.tertiaryText
+                                )
+                            Text(author)
+                                .font(typography.metadataBold)
+                                .foregroundStyle(
+                                    (row.isOP || tintMetadataAccent)
+                                        ? palette.accent
+                                        : palette.primaryText
+                                )
+                        }
+                    }
+                    .buttonStyle(.borderless)
+                } else {
+                    Text("[deleted]")
+                        .font(typography.metadata)
+                        .foregroundStyle(palette.tertiaryText)
+                }
+
+                if row.isOP {
+                    Text("OP")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.accent)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(palette.accent.opacity(0.14)))
+                }
+
+                if isOwnComment {
+                    Text("YOU")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.secondaryText)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(palette.elevatedSurface))
+                }
+
+                if row.isNewSinceLastVisit, newCommentHighlightStyle != .off {
+                    Text("NEW")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.accent)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(palette.accent.opacity(0.16)))
+                        .accessibilityLabel("New comment")
+                }
+
+                if isUpvoted {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.upvote)
+                }
+
+                if isBookmarked {
+                    Image(systemName: "bookmark.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(palette.accent)
+                }
+
+                Spacer(minLength: 4)
+
+                if isCollapsed {
+                    let hiddenCount = row.descendantCount + 1
+                    HStack(spacing: 6) {
+                        Text("\(hiddenCount)")
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.accent)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 1.5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(palette.accent.opacity(0.16))
+                            )
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(palette.tertiaryText)
+                    }
+                } else {
+                    CommentOptionsButton(
+                        config: CommentOptionsConfig(
+                            commentID: row.id,
+                            author: row.item.author,
+                            hasParent: row.depth > 0,
+                            isUpvoted: isUpvoted,
+                            isBookmarked: isBookmarked,
+                            isOwnComment: isOwnComment,
+                            tintColor: palette.tertiaryText,
+                            shareURL: row.item.hnURL,
+                            onUpvote: onUpvote,
+                            onToggleSave: onToggleSave,
+                            onReply: onReply,
+                            onPeekAncestors: onPeekAncestors,
+                            onTapAuthor: onTapAuthor,
+                            onSelectText: onSelectText,
+                            onCopyText: {
+                                if let onCopyText {
+                                    onCopyText()
+                                } else {
+                                    PlatformClipboard.copy(
+                                        HNHTMLParser.plainText(from: row.item.text ?? "")
+                                    )
+                                }
+                            },
+                            onCollapseToTop: onCollapseToTop,
+                            onEdit: onEdit,
+                            onDelete: onDelete,
+                            onFlag: onFlag
+                        )
+                    )
+                    .frame(width: 24, height: 16)
+
+                    HStack(spacing: 3) {
+                        Image(systemName: "clock")
+                            .font(.system(size: 10, weight: .medium))
+                        Text(row.item.relativeAge())
+                            .monospacedDigit()
+                    }
+                    .font(typography.metadata)
+                    .foregroundStyle(palette.tertiaryText)
+                }
+            }
+            .frame(height: 20)
+            .transaction { $0.animation = nil }
+
+            if !isCollapsed {
+                RichTextView(
+                    blocks: row.blocks,
+                    palette: palette,
+                    typography: typography,
+                    highlightQuery: highlightQuery,
+                    onOpenURL: onOpenURL
+                )
+                .transition(.identity)
+                .transaction { $0.animation = nil }
+            }
+        }
+        .padding(.leading, showRail ? 11.5 : 0)
+        .overlay(alignment: .leading) {
+            if showRail {
                 RoundedRectangle(cornerRadius: 0.75, style: .continuous)
                     .fill(palette.depthGuideColor(for: row.depth, style: railStyle))
                     .frame(width: 1.5)
                     .padding(.vertical, 2)
             }
-
-            VStack(alignment: .leading, spacing: isCollapsed ? 0 : 7) {
-                HStack(spacing: 6) {
-                    if let author = row.item.author {
-                        Button {
-                            onTapAuthor(author)
-                        } label: {
-                            HStack(spacing: 3.5) {
-                                Image(systemName: "person")
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundStyle(
-                                        (row.isOP || tintMetadataAccent)
-                                            ? palette.accent.opacity(0.85)
-                                            : palette.tertiaryText
-                                    )
-                                Text(author)
-                                    .font(typography.metadataBold)
-                                    .foregroundStyle(
-                                        (row.isOP || tintMetadataAccent)
-                                            ? palette.accent
-                                            : palette.primaryText
-                                    )
-                            }
-                        }
-                        .buttonStyle(.borderless)
-                    } else {
-                        Text("[deleted]")
-                            .font(typography.metadata)
-                            .foregroundStyle(palette.tertiaryText)
-                    }
-
-                    if row.isOP {
-                        Text("OP")
-                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(palette.accent)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(palette.accent.opacity(0.14)))
-                    }
-
-                    if isOwnComment {
-                        Text("YOU")
-                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(palette.secondaryText)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(palette.elevatedSurface))
-                    }
-
-                    if row.isNewSinceLastVisit, newCommentHighlightStyle != .off {
-                        Text("NEW")
-                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(palette.accent)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(palette.accent.opacity(0.16)))
-                            .accessibilityLabel("New comment")
-                    }
-
-                    if isUpvoted {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.upvote)
-                    }
-
-                    if isBookmarked {
-                        Image(systemName: "bookmark.fill")
-                            .font(.system(size: 10))
-                            .foregroundStyle(palette.accent)
-                    }
-
-                    Spacer(minLength: 4)
-
-                    if isCollapsed {
-                        let hiddenCount = row.descendantCount + 1
-                        HStack(spacing: 6) {
-                            Text("\(hiddenCount)")
-                                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                                .monospacedDigit()
-                                .foregroundStyle(palette.accent)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 1.5)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .fill(palette.accent.opacity(0.16))
-                                )
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(palette.tertiaryText)
-                        }
-                    } else {
-                        CommentOptionsButton(
-                            config: CommentOptionsConfig(
-                                commentID: row.id,
-                                author: row.item.author,
-                                hasParent: row.depth > 0,
-                                isUpvoted: isUpvoted,
-                                isBookmarked: isBookmarked,
-                                isOwnComment: isOwnComment,
-                                tintColor: palette.tertiaryText,
-                                shareURL: row.item.hnURL,
-                                onUpvote: onUpvote,
-                                onToggleSave: onToggleSave,
-                                onReply: onReply,
-                                onPeekAncestors: onPeekAncestors,
-                                onTapAuthor: onTapAuthor,
-                                onSelectText: onSelectText,
-                                onCopyText: {
-                                    if let onCopyText {
-                                        onCopyText()
-                                    } else {
-                                        PlatformClipboard.copy(
-                                            HNHTMLParser.plainText(from: row.item.text ?? "")
-                                        )
-                                    }
-                                },
-                                onCollapseToTop: onCollapseToTop,
-                                onEdit: onEdit,
-                                onDelete: onDelete,
-                                onFlag: onFlag
-                            )
-                        )
-                        .frame(width: 24, height: 16)
-
-                        HStack(spacing: 3) {
-                            Image(systemName: "clock")
-                                .font(.system(size: 10, weight: .medium))
-                            Text(row.item.relativeAge())
-                                .monospacedDigit()
-                        }
-                        .font(typography.metadata)
-                        .foregroundStyle(palette.tertiaryText)
-                    }
-                }
-                .frame(height: 20)
-                .transaction { $0.animation = nil }
-
-                if !isCollapsed {
-                    RichTextView(
-                        blocks: row.blocks,
-                        palette: palette,
-                        typography: typography,
-                        highlightQuery: highlightQuery,
-                        onOpenURL: onOpenURL
-                    )
-                    .transition(.identity)
-                    .transaction { $0.animation = nil }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .padding(.vertical, verticalPad)
         .padding(.leading, 16 + indentWidth)
         .padding(.trailing, 16)

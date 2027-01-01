@@ -22,9 +22,9 @@ public struct NativeSwipeAction: Sendable {
 }
 
 public extension View {
-    /// Attaches a native UIKit `UIPanGestureRecognizer` directly to the enclosing `List` cell
-    /// (`UICollectionViewCell`) for true 120fps Apollo-style short-pull (~52 pt) and long-pull (~118 pt)
-    /// swipes with zero vertical scroll interference and zero SwiftUI body re-evaluations during drag.
+    /// Attaches a native UIKit horizontal-only `UIPanGestureRecognizer` to the enclosing `List` cell
+    /// while rendering the colored reveal backdrop and 1:1 sliding offset directly inside a
+    /// self-contained `ZStack` (immune to `UICollectionViewListCell` background/transform quirks).
     func nativeApolloSwipe(
         leadingShort: NativeSwipeAction? = nil,
         leadingLong: NativeSwipeAction? = nil,
@@ -32,26 +32,136 @@ public extension View {
         trailingLong: NativeSwipeAction? = nil,
         hapticsEnabled: Bool = true
     ) -> some View {
-        background(
-            NativeApolloSwipeBridge(
+        modifier(
+            NativeApolloSwipeModifier(
                 leadingShort: leadingShort,
                 leadingLong: leadingLong,
                 trailingShort: trailingShort,
                 trailingLong: trailingLong,
                 hapticsEnabled: hapticsEnabled
             )
-            .allowsHitTesting(false)
         )
     }
 }
 
+private enum NativeSwipeTier: Equatable {
+    case none
+    case leadingShort
+    case leadingLong
+    case trailingShort
+    case trailingLong
+}
+
+private struct NativeApolloSwipeModifier: ViewModifier {
+    let leadingShort: NativeSwipeAction?
+    let leadingLong: NativeSwipeAction?
+    let trailingShort: NativeSwipeAction?
+    let trailingLong: NativeSwipeAction?
+    let hapticsEnabled: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dragOffset: CGFloat = 0
+    @State private var activeTier: NativeSwipeTier = .none
+
+    private var activeSpec: NativeSwipeAction? {
+        if dragOffset > 0 {
+            return activeTier == .leadingLong ? (leadingLong ?? leadingShort) : leadingShort
+        } else if dragOffset < 0 {
+            return activeTier == .trailingLong ? (trailingLong ?? trailingShort) : trailingShort
+        }
+        return nil
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: dragOffset)
+            .background {
+                if dragOffset != 0, let spec = activeSpec {
+                    let armed = activeTier != .none
+                    let absX = abs(dragOffset)
+                    let iconDim: CGFloat = 26
+                    let inset = max(14, min(absX * 0.5 - iconDim * 0.5, absX - iconDim - 8))
+
+                    Rectangle()
+                        .fill(spec.color.opacity(armed ? 1.0 : 0.45))
+                        .overlay(alignment: dragOffset > 0 ? .leading : .trailing) {
+                            Image(systemName: spec.systemImage)
+                                .font(.system(size: armed ? 20 : 17, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: iconDim, height: iconDim)
+                                .scaleEffect(armed ? 1.08 : 0.9)
+                                .animation(
+                                    HNMotion.adaptive(HNMotion.quick, reduceMotion: reduceMotion),
+                                    value: activeTier
+                                )
+                                .padding(dragOffset > 0 ? .leading : .trailing, inset)
+                        }
+                }
+            }
+            .background(
+                NativeApolloSwipeBridge(
+                    config: SwipeGestureConfig(
+                        hasLeadingShort: leadingShort != nil,
+                        hasLeadingLong: leadingLong != nil,
+                        hasTrailingShort: trailingShort != nil,
+                        hasTrailingLong: trailingLong != nil,
+                        hapticsEnabled: hapticsEnabled
+                    ),
+                    onDragChanged: { dx, tier in
+                        dragOffset = dx
+                        activeTier = tier
+                    },
+                    onDragEnded: { triggered in
+                        if reduceMotion {
+                            dragOffset = 0
+                            activeTier = .none
+                        } else {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                                dragOffset = 0
+                            }
+                            activeTier = .none
+                        }
+                        execute(tier: triggered)
+                    }
+                )
+                .allowsHitTesting(false)
+            )
+            .clipped()
+            .onDisappear {
+                dragOffset = 0
+                activeTier = .none
+            }
+    }
+
+    private func execute(tier: NativeSwipeTier) {
+        switch tier {
+        case .leadingShort:
+            leadingShort?.action()
+        case .leadingLong:
+            (leadingLong ?? leadingShort)?.action()
+        case .trailingShort:
+            trailingShort?.action()
+        case .trailingLong:
+            (trailingLong ?? trailingShort)?.action()
+        case .none:
+            break
+        }
+    }
+}
+
+private struct SwipeGestureConfig: Sendable {
+    var hasLeadingShort = false
+    var hasLeadingLong = false
+    var hasTrailingShort = false
+    var hasTrailingLong = false
+    var hapticsEnabled = true
+}
+
 #if os(iOS)
     private struct NativeApolloSwipeBridge: UIViewRepresentable {
-        let leadingShort: NativeSwipeAction?
-        let leadingLong: NativeSwipeAction?
-        let trailingShort: NativeSwipeAction?
-        let trailingLong: NativeSwipeAction?
-        let hapticsEnabled: Bool
+        let config: SwipeGestureConfig
+        let onDragChanged: @MainActor (CGFloat, NativeSwipeTier) -> Void
+        let onDragEnded: @MainActor (NativeSwipeTier) -> Void
 
         func makeCoordinator() -> Coordinator {
             Coordinator()
@@ -63,11 +173,9 @@ public extension View {
             view.isUserInteractionEnabled = false
             let coordinator = context.coordinator
             coordinator.update(
-                leadingShort: leadingShort,
-                leadingLong: leadingLong,
-                trailingShort: trailingShort,
-                trailingLong: trailingLong,
-                hapticsEnabled: hapticsEnabled
+                config: config,
+                onDragChanged: onDragChanged,
+                onDragEnded: onDragEnded
             )
             view.onWindowAttach = { [weak coordinator, weak view] in
                 guard let coordinator, let view else { return }
@@ -78,11 +186,9 @@ public extension View {
 
         func updateUIView(_ uiView: AnchorView, context: Context) {
             context.coordinator.update(
-                leadingShort: leadingShort,
-                leadingLong: leadingLong,
-                trailingShort: trailingShort,
-                trailingLong: trailingLong,
-                hapticsEnabled: hapticsEnabled
+                config: config,
+                onDragChanged: onDragChanged,
+                onDragEnded: onDragEnded
             )
             context.coordinator.attachIfNeeded(from: uiView)
         }
@@ -104,94 +210,62 @@ public extension View {
 
         @MainActor
         final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-            private var leadingShort: NativeSwipeAction?
-            private var leadingLong: NativeSwipeAction?
-            private var trailingShort: NativeSwipeAction?
-            private var trailingLong: NativeSwipeAction?
-            private var hapticsEnabled = true
+            private var config = SwipeGestureConfig()
+            private var onDragChanged: (@MainActor (CGFloat, NativeSwipeTier) -> Void)?
+            private var onDragEnded: (@MainActor (NativeSwipeTier) -> Void)?
 
-            private weak var attachedCell: UICollectionViewCell?
+            private weak var attachedHostView: UIView?
             private var panGesture: UIPanGestureRecognizer?
-            private var backdropView: UIView?
-            private var iconView: UIImageView?
 
-            private enum Tier: Equatable {
-                case none
-                case leadingShort
-                case leadingLong
-                case trailingShort
-                case trailingLong
-            }
-
-            private var activeTier: Tier = .none
+            private var activeTier: NativeSwipeTier = .none
             private let shortThreshold: CGFloat = 50
             private let longThreshold: CGFloat = 116
 
             func update(
-                leadingShort: NativeSwipeAction?,
-                leadingLong: NativeSwipeAction?,
-                trailingShort: NativeSwipeAction?,
-                trailingLong: NativeSwipeAction?,
-                hapticsEnabled: Bool
+                config: SwipeGestureConfig,
+                onDragChanged: @escaping @MainActor (CGFloat, NativeSwipeTier) -> Void,
+                onDragEnded: @escaping @MainActor (NativeSwipeTier) -> Void
             ) {
-                self.leadingShort = leadingShort
-                self.leadingLong = leadingLong
-                self.trailingShort = trailingShort
-                self.trailingLong = trailingLong
-                self.hapticsEnabled = hapticsEnabled
+                self.config = config
+                self.onDragChanged = onDragChanged
+                self.onDragEnded = onDragEnded
             }
 
             func attachIfNeeded(from anchor: UIView) {
-                guard let cell = findEnclosingCell(from: anchor) else { return }
-                if attachedCell === cell { return }
+                guard let hostView = findEnclosingGestureHost(from: anchor) else { return }
+                if attachedHostView === hostView { return }
 
                 detach()
-                attachedCell = cell
-                cell.clipsToBounds = true
+                attachedHostView = hostView
 
                 let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
                 pan.delegate = self
                 pan.cancelsTouchesInView = true
-                cell.contentView.addGestureRecognizer(pan)
+                hostView.addGestureRecognizer(pan)
                 panGesture = pan
-
-                let backdrop = UIView(frame: cell.bounds)
-                backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-                backdrop.isHidden = true
-                backdrop.isUserInteractionEnabled = false
-
-                let icon = UIImageView()
-                icon.contentMode = .scaleAspectFit
-                icon.tintColor = .white
-                backdrop.addSubview(icon)
-
-                cell.insertSubview(backdrop, belowSubview: cell.contentView)
-                backdropView = backdrop
-                iconView = icon
             }
 
             func detach() {
-                if let cell = attachedCell, let pan = panGesture {
-                    cell.contentView.removeGestureRecognizer(pan)
-                    cell.contentView.transform = .identity
+                if let hostView = attachedHostView, let pan = panGesture {
+                    hostView.removeGestureRecognizer(pan)
                 }
-                backdropView?.removeFromSuperview()
                 panGesture = nil
-                backdropView = nil
-                iconView = nil
-                attachedCell = nil
+                attachedHostView = nil
                 activeTier = .none
             }
 
-            private func findEnclosingCell(from view: UIView) -> UICollectionViewCell? {
+            private func findEnclosingGestureHost(from view: UIView) -> UIView? {
                 var current: UIView? = view.superview
                 while let candidate = current {
                     if let cell = candidate as? UICollectionViewCell {
-                        return cell
+                        return cell.contentView
+                    }
+                    if let cell = candidate as? UITableViewCell {
+                        return cell.contentView
                     }
                     current = candidate.superview
                 }
-                return nil
+                return view.superview
             }
 
             // MARK: - UIGestureRecognizerDelegate
@@ -211,15 +285,15 @@ public extension View {
                     }
 
                     // Strict horizontal intent check: vertical pans go 100% natively to UIScrollView.
-                    guard abs(velocity.x) > abs(velocity.y) * 1.6, abs(velocity.x) > 30 else {
+                    guard abs(velocity.x) > abs(velocity.y) * 1.5, abs(velocity.x) > 15 else {
                         return false
                     }
 
                     // Only engage if an action is configured in the swipe direction.
                     if velocity.x > 0 {
-                        return leadingShort != nil
+                        return config.hasLeadingShort
                     } else {
-                        return trailingShort != nil
+                        return config.hasTrailingShort
                     }
                 }
             }
@@ -231,47 +305,32 @@ public extension View {
                 false
             }
 
-            // MARK: - Pan Handling (100% UIKit / CoreAnimation 120fps)
+            // MARK: - Pan Handling
 
             @objc
             private func handlePan(_ pan: UIPanGestureRecognizer) {
-                guard let cell = attachedCell else { return }
-                let translationX = pan.translation(in: cell.contentView).x
+                guard let hostView = attachedHostView else { return }
+                let translationX = pan.translation(in: hostView).x
 
                 switch pan.state {
                 case .began:
                     activeTier = .none
-                    backdropView?.frame = cell.bounds
-                    backdropView?.isHidden = false
+                    let dx = dampedOffset(for: translationX)
+                    onDragChanged?(dx, .none)
 
                 case .changed:
                     let dx = dampedOffset(for: translationX)
-                    cell.contentView.transform = CGAffineTransform(translationX: dx, y: 0)
-
                     let newTier = resolveTier(for: dx)
                     if newTier != activeTier {
                         fireHaptic(for: newTier)
                         activeTier = newTier
                     }
-                    updateBackdrop(cell: cell, offset: dx, tier: newTier)
+                    onDragChanged?(dx, newTier)
 
                 case .ended, .cancelled, .failed:
                     let triggered = pan.state == .ended ? activeTier : .none
                     activeTier = .none
-
-                    UIView.animate(
-                        withDuration: 0.26,
-                        delay: 0,
-                        usingSpringWithDamping: 0.84,
-                        initialSpringVelocity: 0.4,
-                        options: [.allowUserInteraction, .curveEaseOut]
-                    ) {
-                        cell.contentView.transform = .identity
-                    } completion: { [weak self] _ in
-                        self?.backdropView?.isHidden = true
-                    }
-
-                    execute(tier: triggered)
+                    onDragEnded?(triggered)
 
                 default:
                     break
@@ -280,24 +339,24 @@ public extension View {
 
             private func dampedOffset(for rawX: CGFloat) -> CGFloat {
                 if rawX > 0 {
-                    guard leadingShort != nil else { return 0 }
+                    guard config.hasLeadingShort else { return 0 }
                     return rawX <= 140 ? rawX : 140 + (rawX - 140) * 0.25
                 } else {
-                    guard trailingShort != nil else { return 0 }
+                    guard config.hasTrailingShort else { return 0 }
                     return rawX >= -140 ? rawX : -140 + (rawX + 140) * 0.25
                 }
             }
 
-            private func resolveTier(for dx: CGFloat) -> Tier {
-                if dx >= longThreshold, leadingLong != nil { return .leadingLong }
-                if dx >= shortThreshold, leadingShort != nil { return .leadingShort }
-                if dx <= -longThreshold, trailingLong != nil { return .trailingLong }
-                if dx <= -shortThreshold, trailingShort != nil { return .trailingShort }
+            private func resolveTier(for dx: CGFloat) -> NativeSwipeTier {
+                if dx >= longThreshold, config.hasLeadingLong { return .leadingLong }
+                if dx >= shortThreshold, config.hasLeadingShort { return .leadingShort }
+                if dx <= -longThreshold, config.hasTrailingLong { return .trailingLong }
+                if dx <= -shortThreshold, config.hasTrailingShort { return .trailingShort }
                 return .none
             }
 
-            private func fireHaptic(for tier: Tier) {
-                guard hapticsEnabled else { return }
+            private func fireHaptic(for tier: NativeSwipeTier) {
+                guard config.hapticsEnabled else { return }
                 switch tier {
                 case .leadingShort, .trailingShort:
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -307,61 +366,13 @@ public extension View {
                     break
                 }
             }
-
-            private func updateBackdrop(cell: UICollectionViewCell, offset: CGFloat, tier: Tier) {
-                guard let backdrop = backdropView, let icon = iconView else { return }
-                let spec: NativeSwipeAction? = if offset > 0 {
-                    tier == .leadingLong ? (leadingLong ?? leadingShort) : leadingShort
-                } else {
-                    tier == .trailingLong ? (trailingLong ?? trailingShort) : trailingShort
-                }
-                guard let spec else {
-                    backdrop.backgroundColor = .clear
-                    icon.image = nil
-                    return
-                }
-
-                let armed = tier != .none
-                backdrop.backgroundColor = UIColor(spec.color).withAlphaComponent(armed ? 1.0 : 0.42)
-                let symbolSize: CGFloat = armed ? 20 : 17
-                let config = UIImage.SymbolConfiguration(pointSize: symbolSize, weight: .semibold)
-                icon.image = UIImage(systemName: spec.systemImage, withConfiguration: config)
-
-                let iconDim: CGFloat = 26
-                let cy = (cell.bounds.height - iconDim) * 0.5
-                if offset > 0 {
-                    let cx = min(max(14, offset * 0.5 - iconDim * 0.5), offset - iconDim - 8)
-                    icon.frame = CGRect(x: max(12, cx), y: cy, width: iconDim, height: iconDim)
-                } else {
-                    let absX = -offset
-                    let cx = cell.bounds.width - max(12 + iconDim, min(absX * 0.5 + iconDim * 0.5, absX - 8))
-                    icon.frame = CGRect(x: cx, y: cy, width: iconDim, height: iconDim)
-                }
-            }
-
-            private func execute(tier: Tier) {
-                switch tier {
-                case .leadingShort:
-                    leadingShort?.action()
-                case .leadingLong:
-                    (leadingLong ?? leadingShort)?.action()
-                case .trailingShort:
-                    trailingShort?.action()
-                case .trailingLong:
-                    (trailingLong ?? trailingShort)?.action()
-                case .none:
-                    break
-                }
-            }
         }
     }
 #else
     private struct NativeApolloSwipeBridge: View {
-        let leadingShort: NativeSwipeAction?
-        let leadingLong: NativeSwipeAction?
-        let trailingShort: NativeSwipeAction?
-        let trailingLong: NativeSwipeAction?
-        let hapticsEnabled: Bool
+        let config: SwipeGestureConfig
+        let onDragChanged: @MainActor (CGFloat, NativeSwipeTier) -> Void
+        let onDragEnded: @MainActor (NativeSwipeTier) -> Void
 
         var body: some View {
             Color.clear

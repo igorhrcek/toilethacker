@@ -756,12 +756,10 @@ private struct SafariExtensionGuideView: View {
 
             Section {
                 #if os(iOS)
-                    if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
-                        Button {
-                            PlatformURLOpener.openExternally(settingsURL)
-                        } label: {
-                            Label("Open iOS Settings", systemImage: "gear")
-                        }
+                    Button {
+                        PlatformURLOpener.openSafariExtensionSettings()
+                    } label: {
+                        Label("Open Safari Extension Settings", systemImage: "safari")
                     }
                 #endif
 
@@ -769,7 +767,7 @@ private struct SafariExtensionGuideView: View {
                     Button {
                         PlatformURLOpener.openExternally(hnURL)
                     } label: {
-                        Label("Test news.ycombinator.com in Safari", systemImage: "safari")
+                        Label("Test news.ycombinator.com in Safari", systemImage: "arrow.up.right.square")
                     }
                 }
             }

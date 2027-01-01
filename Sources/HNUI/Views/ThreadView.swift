@@ -396,15 +396,6 @@ public struct ThreadView: View {
                         alignment: .leading
                     )
                     .frame(maxWidth: .infinity)
-                    .id(row.id)
-                    .onAppear {
-                        if row.depth == 0 {
-                            viewModel.currentTopVisibleCommentID = row.id
-                        }
-                    }
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(palette.background)
                     .nativeApolloSwipe(
                         leadingShort: NativeSwipeAction(
                             systemImage: "arrow.up",
@@ -435,6 +426,15 @@ public struct ThreadView: View {
                             : nil,
                         hapticsEnabled: env.settings.hapticsEnabled
                     )
+                    .id(row.id)
+                    .onAppear {
+                        if row.depth == 0 {
+                            viewModel.currentTopVisibleCommentID = row.id
+                        }
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(palette.background)
                 }
 
                 // Bottom breathing space so FloatingComposeButton never covers the last comment

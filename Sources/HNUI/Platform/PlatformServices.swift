@@ -125,6 +125,65 @@ public enum PlatformURLOpener {
             NSWorkspace.shared.open(url)
         #endif
     }
+
+    /// Opens iOS Settings directly to Safari Extensions (using `SFSafariSettings` on iOS 26.2+,
+    /// falling back to Safari Settings on earlier iOS versions).
+    public static func openSafariExtensionSettings() {
+        #if os(iOS)
+            let extensionID = resolvedSafariExtensionIdentifier()
+            if #available(iOS 26.2, *) {
+                SFSafariSettings.openExtensionsSettings(forIdentifiers: [extensionID]) { error in
+                    guard error != nil else { return }
+                    openSafariSettingsFallback()
+                }
+            } else {
+                openSafariSettingsFallback()
+            }
+        #endif
+    }
+
+    #if os(iOS)
+        private static func resolvedSafariExtensionIdentifier() -> String {
+            if let plugInsURL = Bundle.main.builtInPlugInsURL,
+               let urls = try? FileManager.default.contentsOfDirectory(
+                   at: plugInsURL,
+                   includingPropertiesForKeys: nil
+               )
+            {
+                for url in urls where url.pathExtension == "appex" {
+                    if let extBundle = Bundle(url: url),
+                       let info = extBundle.infoDictionary?["NSExtension"] as? [String: Any],
+                       let point = info["NSExtensionPointIdentifier"] as? String,
+                       point == "com.apple.Safari.web-extension",
+                       let id = extBundle.bundleIdentifier
+                    {
+                        return id
+                    }
+                }
+            }
+            let baseID = Bundle.main.bundleIdentifier ?? "com.toilethacker.ios"
+            return "\(baseID).safari"
+        }
+
+        private static func openSafariSettingsFallback() {
+            let candidates = [
+                "App-Prefs:com.apple.mobilesafari",
+                "App-Prefs:SAFARI&path=WEB_EXTENSIONS",
+                "App-Prefs:SAFARI",
+                UIApplication.openSettingsURLString,
+            ]
+            openFirstAvailable(candidates, index: 0)
+        }
+
+        private static func openFirstAvailable(_ urls: [String], index: Int) {
+            guard index < urls.count, let url = URL(string: urls[index]) else { return }
+            UIApplication.shared.open(url) { success in
+                if !success {
+                    openFirstAvailable(urls, index: index + 1)
+                }
+            }
+        }
+    #endif
 }
 
 /// Presents the native iOS share sheet cleanly from the topmost view controller

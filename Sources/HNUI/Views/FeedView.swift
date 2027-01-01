@@ -201,9 +201,7 @@ public struct FeedView: View {
                         .frame(height: 0.5)
                         .padding(.leading, 16)
                 }
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(palette.background)
+                .background(palette.background)
                 .nativeApolloSwipe(
                     leadingShort: swipeAction(for: env.settings.storyLeadingSwipe, item: item),
                     trailingShort: swipeAction(for: env.settings.storyTrailingSwipe, item: item),
@@ -212,6 +210,9 @@ public struct FeedView: View {
                 .contextMenu {
                     storyContextMenu(for: item)
                 }
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .listRowBackground(palette.background)
                 .onAppear {
                     if !env.settings.disableInfiniteScroll,
                        index >= filterResult.visible.count - 5

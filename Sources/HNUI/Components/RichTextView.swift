@@ -32,6 +32,7 @@ public struct RichTextView: View {
                         .font(typography.commentBody)
                         .tint(palette.accent)
                         .lineSpacing(typography.lineSpacing)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .environment(\.openURL, OpenURLAction { url in
                             onOpenURL(url)
@@ -39,21 +40,23 @@ public struct RichTextView: View {
                         })
 
                 case let .quote(spans):
-                    HStack(alignment: .top, spacing: 10) {
-                        RoundedRectangle(cornerRadius: 1.5)
-                            .fill(palette.quoteBorder)
-                            .frame(width: 2.5)
-                        Text(buildAttributedString(from: spans, isQuote: true))
-                            .font(typography.commentBody)
-                            .tint(palette.accent)
-                            .lineSpacing(max(2, typography.lineSpacing - 0.5))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .environment(\.openURL, OpenURLAction { url in
-                                onOpenURL(url)
-                                return .handled
-                            })
-                    }
-                    .padding(.vertical, 2)
+                    Text(buildAttributedString(from: spans, isQuote: true))
+                        .font(typography.commentBody)
+                        .tint(palette.accent)
+                        .lineSpacing(max(2, typography.lineSpacing - 0.5))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 12.5)
+                        .overlay(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                                .fill(palette.quoteBorder)
+                                .frame(width: 2.5)
+                        }
+                        .padding(.vertical, 2)
+                        .environment(\.openURL, OpenURLAction { url in
+                            onOpenURL(url)
+                            return .handled
+                        })
 
                 case let .codeBlock(code):
                     ScrollView(.horizontal, showsIndicators: false) {
