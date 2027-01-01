@@ -12,6 +12,7 @@
 ![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white)
 ![Native iOS](https://img.shields.io/badge/Built-100%25%20Native-FF6600?style=flat-square)
 ![Zero Tracking](https://img.shields.io/badge/Privacy-Zero%20Telemetry-10B981?style=flat-square)
+![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-6366F1?style=flat-square)
 
 </div>
 
@@ -121,3 +122,9 @@ just ipa
 ```
 
 Or open `ToiletHacker.xcodeproj` directly in Xcode 16+ (regenerate anytime with `just xcode`), choose your signing team, and press **⌘R** on any iOS 17+ iPhone or iPad.
+
+---
+
+## License
+
+Toilet Hacker is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE) - free to use, study, modify, and share for personal and noncommercial purposes. Commercial use requires separate permission.

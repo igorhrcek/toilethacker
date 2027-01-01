@@ -16,7 +16,7 @@ style:
     - "Keep items concise, clear, and focused on user-visible changes."
 
 github:
-  append_generated_notes: false
+  append_generated_notes: true
 
 changelog:
   enabled: true
@@ -35,3 +35,5 @@ packages:
     files:
       - file: project.yml
         regex: 'MARKETING_VERSION:\s*"(?P<v>[^"]+)"'
+      - file: ToiletHacker.xcodeproj/project.pbxproj
+        regex: 'MARKETING_VERSION = (?P<v>[^;]+);'

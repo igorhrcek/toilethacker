@@ -58,6 +58,13 @@ release *ARGS:
     VERSION=$(grep 'MARKETING_VERSION:' project.yml | head -n1 | sed 's/.*"\(.*\)".*/\1/')
     BUILD=$(( $(git rev-list --count HEAD) + 10 ))
     TAG="v${VERSION}"
+    CURRENT_BODY=$(gh release view "$TAG" --json body -q '.body' 2>/dev/null || true)
+    if [ -z "$(printf '%s' "$CURRENT_BODY" | tr -d '[:space:]')" ] && [ -f CHANGELOG.md ]; then
+      NOTES=$(python3 -c 'import pathlib, re, sys; text = pathlib.Path("CHANGELOG.md").read_text(); m = re.search(rf"^## {re.escape(sys.argv[1])}\b[^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S); print(m.group(1).strip() if m else "")' "$TAG")
+      if [ -n "$NOTES" ]; then
+        printf '%s\n' "$NOTES" | gh release edit "$TAG" --notes-file -
+      fi
+    fi
     just ipa
     OUT="ToiletHacker-v${VERSION}-b${BUILD}.ipa"
     cp ".build/ipa/$OUT" "$HOME/Library/Mobile Documents/com~apple~CloudDocs/$OUT"
