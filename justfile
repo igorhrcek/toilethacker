@@ -63,6 +63,22 @@ release-icloud:
     cp ".build/ipa/$OUT" "$HOME/Library/Mobile Documents/com~apple~CloudDocs/$OUT"
     ls -lh "$HOME/Library/Mobile Documents/com~apple~CloudDocs/$OUT"
 
+# Tag current version from project.yml, push tag, and publish a GitHub Release with notes (and IPA if built)
+release-github NOTES_FILE:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    VERSION=$(grep 'MARKETING_VERSION:' project.yml | head -n1 | sed 's/.*"\(.*\)".*/\1/')
+    BUILD=$(grep 'CURRENT_PROJECT_VERSION:' project.yml | head -n1 | sed 's/.*"\(.*\)".*/\1/')
+    TAG="v${VERSION}"
+    IPA=".build/ipa/ToiletHacker-v${VERSION}-b${BUILD}.ipa"
+    git tag -a "$TAG" -m "Release $TAG (build $BUILD)"
+    git push origin "$TAG"
+    if [ -f "$IPA" ]; then
+      gh release create "$TAG" "$IPA" --title "$TAG (Build $BUILD)" --notes-file "{{NOTES_FILE}}"
+    else
+      gh release create "$TAG" --title "$TAG (Build $BUILD)" --notes-file "{{NOTES_FILE}}"
+    fi
+
 # Regenerate crisp 1024x1024 Light/Dark/Tinted iOS app icons
 icons:
     python3 scripts/generate_icons.py
