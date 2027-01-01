@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.0 - 2027-01-02
+
+- Add 54 reading-first themes with separate Light and Dark pairing
+
 ## v1.2.3 - 2027-01-01
 
 - Rename refreshed README screenshots to bust GitHub image cache
