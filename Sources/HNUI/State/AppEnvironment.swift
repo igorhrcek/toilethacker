@@ -41,17 +41,29 @@ public enum AuthSheetMode: String, CaseIterable, Sendable, Identifiable {
 @Observable
 public final class AppEnvironment {
     public let repository: HNRepository
+    public let cloudSync: CloudSettingsSync
 
     /// Settings & Theme
     public var settings: AppSettings {
         didSet {
             if settings != oldValue {
                 PlatformScreenAwake.setKeepAwake(settings.keepScreenAwake)
+                guard !isApplyingExternalSettings else { return }
                 let copy = settings
-                Task { try? await repository.store.saveSettings(copy) }
+                let now = Date()
+                Task { try? await repository.store.saveSettings(copy, updatedAt: now) }
+                if copy.syncSettingsToiCloud {
+                    if cloudSync.push(copy, updatedAt: now) {
+                        lastCloudSyncDate = now
+                    }
+                }
             }
         }
     }
+
+    // iCloud sync state
+    public var lastCloudSyncDate: Date?
+    public var isSyncingCloud = false
 
     // Account state
     public var session: HNSession?
@@ -77,16 +89,28 @@ public final class AppEnvironment {
     public var toast: ToastMessage?
 
     private var toastDismissTask: Task<Void, Never>?
+    private var isApplyingExternalSettings = false
+    @ObservationIgnored
+    private nonisolated(unsafe) var cloudObserverTask: Task<Void, Never>?
 
-    public init(repository: HNRepository, initialSettings: AppSettings = AppSettings()) {
+    public init(
+        repository: HNRepository,
+        initialSettings: AppSettings = AppSettings(),
+        cloudSync: CloudSettingsSync = CloudSettingsSync()
+    ) {
         self.repository = repository
+        self.cloudSync = cloudSync
         settings = initialSettings
+    }
+
+    deinit {
+        cloudObserverTask?.cancel()
     }
 
     /// Loads persisted settings, session, bookmarks, read IDs, flags, and drafts on app startup.
     public func bootstrap() async {
         let store = repository.store
-        async let loadedSettings = store.loadSettings()
+        async let loadedRecord = store.loadSavedSettingsRecord()
         async let loadedSession = repository.currentSession()
         async let loadedRead = store.loadReadItemIDs()
         async let loadedUpvoted = store.loadItemIDs(withFlag: "upvoted")
@@ -96,8 +120,12 @@ public final class AppEnvironment {
         async let loadedDrafts = store.loadAllDrafts()
         async let loadedDisk = store.approximateDiskUsageBytes()
 
-        settings = await loadedSettings
+        let localRecord = await loadedRecord
+        isApplyingExternalSettings = true
+        settings = localRecord?.settings ?? AppSettings()
+        isApplyingExternalSettings = false
         PlatformScreenAwake.setKeepAwake(settings.keepScreenAwake)
+
         session = await loadedSession
         readIDs = await loadedRead
         upvotedIDs = await loadedUpvoted
@@ -108,9 +136,112 @@ public final class AppEnvironment {
         drafts = await loadedDrafts
         cacheBytes = await loadedDisk
 
+        if settings.syncSettingsToiCloud {
+            await syncSettingsWithiCloud(showFeedback: false, preloadedLocalRecord: localRecord)
+        }
+        startCloudChangeObserverIfNeeded()
+
         if let username = session?.username {
             currentUser = try? await repository.fetchUser(username: username)
         }
+    }
+
+    /// Syncs `AppSettings` with iCloud Key-Value Storage using last-write-wins timestamp resolution.
+    public func syncSettingsWithiCloud(
+        showFeedback: Bool = false,
+        preloadedLocalRecord: (settings: AppSettings, updatedAt: Date)? = nil
+    ) async {
+        guard !isSyncingCloud else { return }
+        isSyncingCloud = true
+        defer { isSyncingCloud = false }
+
+        let localRecord: (settings: AppSettings, updatedAt: Date)? = if let preloadedLocalRecord {
+            preloadedLocalRecord
+        } else {
+            await repository.store.loadSavedSettingsRecord()
+        }
+        let cloud = cloudSync.pull()
+
+        switch CloudSettingsSync.resolve(local: localRecord, cloud: cloud) {
+        case let .applyCloud(payload):
+            isApplyingExternalSettings = true
+            settings = payload.settings
+            isApplyingExternalSettings = false
+            try? await repository.store.saveSettings(payload.settings, updatedAt: payload.updatedAt)
+            lastCloudSyncDate = payload.updatedAt
+            if showFeedback {
+                PlatformHaptics.success(enabled: settings.hapticsEnabled)
+                showToast(
+                    "Settings restored from iCloud",
+                    systemImage: "icloud.and.arrow.down",
+                    style: .success
+                )
+            }
+        case let .pushLocal(localSettings, updatedAt):
+            let synced = cloudSync.push(localSettings, updatedAt: updatedAt)
+            if synced {
+                lastCloudSyncDate = updatedAt
+            }
+            if showFeedback {
+                if synced {
+                    PlatformHaptics.success(enabled: settings.hapticsEnabled)
+                    showToast(
+                        "Settings synced to iCloud",
+                        systemImage: "icloud.and.arrow.up",
+                        style: .success
+                    )
+                } else {
+                    showToast(
+                        "iCloud sync unavailable on this build - use Backup Files instead",
+                        systemImage: "icloud.slash",
+                        style: .info
+                    )
+                }
+            }
+        case let .upToDate(syncedAt):
+            if showFeedback, localRecord == nil, cloud == nil {
+                let now = Date()
+                let synced = cloudSync.push(settings, updatedAt: now)
+                if synced {
+                    lastCloudSyncDate = now
+                    try? await repository.store.saveSettings(settings, updatedAt: now)
+                    PlatformHaptics.success(enabled: settings.hapticsEnabled)
+                    showToast(
+                        "Settings synced to iCloud",
+                        systemImage: "icloud.and.arrow.up",
+                        style: .success
+                    )
+                } else {
+                    showToast(
+                        "iCloud sync unavailable on this build - use Backup Files instead",
+                        systemImage: "icloud.slash",
+                        style: .info
+                    )
+                }
+            } else {
+                lastCloudSyncDate = syncedAt ?? lastCloudSyncDate
+                if showFeedback {
+                    showToast("Settings are up to date", systemImage: "checkmark.icloud", style: .success)
+                }
+            }
+        }
+    }
+
+    private func startCloudChangeObserverIfNeeded() {
+        #if canImport(Darwin)
+            guard cloudObserverTask == nil else { return }
+            cloudObserverTask = Task { [weak self] in
+                let notifications = NotificationCenter.default.notifications(
+                    named: NSUbiquitousKeyValueStore.didChangeExternallyNotification
+                )
+                for await _ in notifications {
+                    guard !Task.isCancelled, let self else { break }
+                    if settings.syncSettingsToiCloud {
+                        await syncSettingsWithiCloud(showFeedback: false)
+                    }
+                }
+            }
+        #endif
     }
 
     // MARK: - Presentation & Feedback
@@ -306,18 +437,20 @@ public final class AppEnvironment {
         showToast("Reading history cleared", systemImage: "clock.arrow.circlepath", style: .info)
     }
 
+    public func exportBackupData() async -> Data? {
+        try? await repository.store.exportBackupJSON()
+    }
+
     public func exportBackupString() async -> String? {
-        guard let data = try? await repository.store.exportBackupJSON() else { return nil }
+        guard let data = await exportBackupData() else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
-    public func importBackupString(_ jsonString: String) async {
-        guard let data = jsonString.data(using: .utf8) else {
-            showToast("Invalid text", systemImage: "exclamationmark.triangle", style: .error)
-            return
-        }
+    @discardableResult
+    public func importBackupData(_ data: Data) async -> Bool {
         do {
             let parsed = try SQLiteStore.parseImportJSON(data)
+            let restoredSettings = parsed.settings != nil
             if let importedSettings = parsed.settings {
                 settings = importedSettings
             }
@@ -330,15 +463,28 @@ public final class AppEnvironment {
                 bookmarkedIDs = Set(bookmarks.map(\.item.id))
             }
             PlatformHaptics.success(enabled: settings.hapticsEnabled)
-            showToast(
-                "Imported \(parsed.itemIDs.count) saved items",
-                systemImage: "square.and.arrow.down",
-                style: .success
-            )
+            let message = if restoredSettings, !parsed.itemIDs.isEmpty {
+                "Restored settings and \(parsed.itemIDs.count) saved items"
+            } else if restoredSettings {
+                "Settings restored from backup"
+            } else {
+                "Imported \(parsed.itemIDs.count) saved items"
+            }
+            showToast(message, systemImage: "square.and.arrow.down", style: .success)
+            return true
         } catch {
             PlatformHaptics.error(enabled: settings.hapticsEnabled)
             showToast(error.localizedDescription, systemImage: "exclamationmark.triangle", style: .error)
+            return false
         }
+    }
+
+    public func importBackupString(_ jsonString: String) async {
+        guard let data = jsonString.data(using: .utf8) else {
+            showToast("Invalid text", systemImage: "exclamationmark.triangle", style: .error)
+            return
+        }
+        await importBackupData(data)
     }
 
     // MARK: - Auth Lifecycle

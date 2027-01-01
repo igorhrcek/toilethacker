@@ -102,7 +102,7 @@ Four logical sections - **Appearance**, **Reading & Navigation**, **Focus & Filt
 ### 🔒 Private by Design
 - Zero analytics, zero telemetry, zero third-party SDKs.
 - Automatic stripping of tracking parameters (`utm_*`, `fbclid`, `gclid`, etc.) before opening links.
-- 1-tap JSON backup & import for your settings and bookmarks (including HACK favorites arrays).
+- Automatic iCloud settings sync across devices, plus JSON backup and restore via the iOS Files picker (On My iPhone or iCloud Drive).
 
 ---
 

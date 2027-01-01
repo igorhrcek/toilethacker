@@ -68,7 +68,10 @@ public struct SettingsView: View {
                     } label: {
                         settingsHubRow(
                             title: "Data & Storage",
-                            subtitle: "Prefetch: \(env.settings.prefetchPolicy.title) · \(formattedBytes(env.cacheBytes))",
+                            subtitle: env.settings.syncSettingsToiCloud
+                                ? "iCloud Sync · \(formattedBytes(env.cacheBytes))"
+                                :
+                                "Prefetch: \(env.settings.prefetchPolicy.title) · \(formattedBytes(env.cacheBytes))",
                             icon: "internaldrive.fill",
                             color: palette.accent
                         )
@@ -865,6 +868,38 @@ private struct DataSettingsView: View {
 
         Form {
             Section {
+                Toggle("Sync Settings via iCloud", isOn: $env.settings.syncSettingsToiCloud)
+                if env.settings.syncSettingsToiCloud {
+                    LabeledContent(
+                        "Last Synced",
+                        value: env.lastCloudSyncDate.map {
+                            $0.formatted(date: .abbreviated, time: .shortened)
+                        } ?? "Pending"
+                    )
+                    Button {
+                        Task { await env.syncSettingsWithiCloud(showFeedback: true) }
+                    } label: {
+                        if env.isSyncingCloud {
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                Text("Syncing...")
+                            }
+                        } else {
+                            Label("Sync Now", systemImage: "arrow.triangle.2.circlepath.icloud")
+                        }
+                    }
+                    .disabled(env.isSyncingCloud)
+                }
+            } header: {
+                Text("iCloud Sync")
+            } footer: {
+                Text(
+                    "Automatically syncs your appearance, reading, and filter preferences to iCloud "
+                        + "so they restore when you switch devices. You can also save a backup file to iCloud Drive below."
+                )
+            }
+
+            Section {
                 Picker("Warm Top Discussions", selection: $env.settings.prefetchPolicy) {
                     ForEach(AppSettings.PrefetchPolicy.allCases) { policy in
                         Text(policy.title).tag(policy)
@@ -895,7 +930,7 @@ private struct DataSettingsView: View {
                 Button {
                     isShowingImportExport = true
                 } label: {
-                    Label("Import / Export Settings & Saved Items", systemImage: "arrow.up.arrow.down.circle")
+                    Label("Backup & Restore Files", systemImage: "arrow.up.arrow.down.circle")
                 }
             }
         }

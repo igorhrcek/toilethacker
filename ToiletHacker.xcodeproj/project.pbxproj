@@ -78,6 +78,7 @@
 		0F7D5E27FD949948B4DF944B /* ToiletHackerWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToiletHackerWidget.swift; sourceTree = "<group>"; };
 		12539BE167C5800C0E0BA77E /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = manifest.json; sourceTree = "<group>"; };
 		18CB17B9EC15E440C35268A2 /* icon-128.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-128.png"; sourceTree = "<group>"; };
+		18D662BF172350BD74A38222 /* ToiletHacker.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ToiletHacker.entitlements; sourceTree = "<group>"; };
 		223A527C1B9BD4034857567A /* icon-48.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-48.png"; sourceTree = "<group>"; };
 		2383AA41052A17B1FF417FFB /* SafariWebExtensionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariWebExtensionHandler.swift; sourceTree = "<group>"; };
 		2574520F906FFC12147AAEA5 /* ToiletHackerUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ToiletHackerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -154,6 +155,7 @@
 			children = (
 				3F355719281D14B6452788AF /* Assets.xcassets */,
 				C295DB3CDC8A06B864147EC4 /* Info.plist */,
+				18D662BF172350BD74A38222 /* ToiletHacker.entitlements */,
 				FFCC70AD5FB9DD59232FA71A /* ToiletHackerApp.swift */,
 			);
 			path = App;
@@ -540,6 +542,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = App/ToiletHacker.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Info.plist;
@@ -689,6 +692,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = App/ToiletHacker.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Info.plist;

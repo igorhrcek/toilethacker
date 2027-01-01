@@ -418,23 +418,47 @@ public actor SQLiteStore {
 
     // MARK: - Settings & Backup
 
-    public func saveSettings(_ settings: AppSettings) throws {
+    public func saveSettings(_ settings: AppSettings, updatedAt: Date = Date()) throws {
         let data = try encoder.encode(settings)
+        let timestampData = Data(String(updatedAt.timeIntervalSince1970).utf8)
         try executeStatement("INSERT OR REPLACE INTO app_kv (key, value) VALUES ('settings', ?);") { stmt in
             bindBlob(stmt, index: 1, data: data)
         }
+        try executeStatement(
+            "INSERT OR REPLACE INTO app_kv (key, value) VALUES ('settings_updated_at', ?);"
+        ) { stmt in
+            bindBlob(stmt, index: 1, data: timestampData)
+        }
     }
 
-    public func loadSettings() -> AppSettings {
-        var loaded = AppSettings()
+    /// Loads saved settings and their last-updated timestamp, or `nil` on a fresh install.
+    public func loadSavedSettingsRecord() -> (settings: AppSettings, updatedAt: Date)? {
+        var decodedSettings: AppSettings?
         _ = try? queryStatement("SELECT value FROM app_kv WHERE key = 'settings';") { _ in } onRow: { stmt in
             if let data = readBlob(stmt, column: 0),
                let decoded = try? decoder.decode(AppSettings.self, from: data)
             {
-                loaded = decoded
+                decodedSettings = decoded
             }
         }
-        return loaded
+        guard let decodedSettings else { return nil }
+
+        var timestamp: Date = .distantPast
+        _ = try? queryStatement(
+            "SELECT value FROM app_kv WHERE key = 'settings_updated_at';"
+        ) { _ in } onRow: { stmt in
+            if let data = readBlob(stmt, column: 0),
+               let raw = String(data: data, encoding: .utf8),
+               let seconds = TimeInterval(raw)
+            {
+                timestamp = Date(timeIntervalSince1970: seconds)
+            }
+        }
+        return (decodedSettings, timestamp)
+    }
+
+    public func loadSettings() -> AppSettings {
+        loadSavedSettingsRecord()?.settings ?? AppSettings()
     }
 
     /// Exports settings and saved bookmark IDs as formatted JSON.
@@ -447,7 +471,7 @@ public actor SQLiteStore {
         return try pretty.encode(bundle)
     }
 
-    /// Parses either a `ToiletHackerBackup` JSON file or a raw `[Int]` array (compatible with HACK exports).
+    /// Parses either a `ToiletHackerBackup` JSON file or a raw `[Int]` array of Hacker News item IDs.
     public nonisolated static func parseImportJSON(_ data: Data) throws
         -> (settings: AppSettings?, itemIDs: [Int])
     {

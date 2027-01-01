@@ -502,6 +502,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     /// Data & Storage
     public var prefetchPolicy: PrefetchPolicy = .wifiOnly
+    public var syncSettingsToiCloud: Bool = true
 
     // Convenience computed flags
     public var showFavicons: Bool { siteIconStyle != .off }
@@ -582,10 +583,12 @@ public struct AppSettings: Codable, Sendable, Equatable {
         mutedDomains = try c.decodeIfPresent([String].self, forKey: .mutedDomains) ?? []
         mutedUsers = try c.decodeIfPresent([String].self, forKey: .mutedUsers) ?? []
         prefetchPolicy = try c.decodeIfPresent(PrefetchPolicy.self, forKey: .prefetchPolicy) ?? .wifiOnly
+        syncSettingsToiCloud = try c.decodeIfPresent(Bool.self, forKey: .syncSettingsToiCloud) ?? true
     }
 }
 
-/// Exportable backup bundle for bookmarks and settings (also supports importing plain ID arrays like HACK).
+/// Exportable backup bundle for bookmarks and settings (also supports importing plain Hacker News item ID
+/// arrays).
 public struct ToiletHackerBackup: Codable, Sendable, Equatable {
     public let version: Int
     public let exportedAt: Date

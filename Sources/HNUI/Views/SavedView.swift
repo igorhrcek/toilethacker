@@ -1,8 +1,9 @@
 import HNCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Clean Saved hub combining Bookmarks, Reading History, and Auto-Saved Drafts,
-/// plus 1-tap JSON backup & HACK-compatible import.
+/// plus JSON backup and restore via the system Files picker.
 public struct SavedView: View {
     public enum Segment: String, CaseIterable, Identifiable {
         case bookmarks = "Saved"
@@ -60,7 +61,7 @@ public struct SavedView: View {
                         Button {
                             isShowingImportExport = true
                         } label: {
-                            Label("Import / Export JSON", systemImage: "arrow.up.arrow.down.circle")
+                            Label("Backup & Restore", systemImage: "arrow.up.arrow.down.circle")
                         }
                         if segment == .history, !env.readHistory.isEmpty {
                             Button(role: .destructive) {
@@ -292,19 +293,64 @@ public struct SavedView: View {
     }
 }
 
+struct BackupFileDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+
+    var data: Data
+
+    init(data: Data = Data()) {
+        self.data = data
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration _: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
 public struct ImportExportSheet: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
 
-    @State private var jsonBuffer = ""
     @State private var isImporting = false
+    @State private var isImportingFile = false
+    @State private var isExportingFile = false
+    @State private var exportDocument = BackupFileDocument()
 
     public init() {}
+
+    private var defaultBackupFilename: String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return "ToiletHacker-Backup-\(formatter.string(from: Date()))"
+    }
 
     public var body: some View {
         NavigationStack {
             Form {
-                Section("Export Backup") {
+                Section {
+                    Button {
+                        Task {
+                            guard let data = await env.exportBackupData() else {
+                                env.showToast(
+                                    "Could not generate backup",
+                                    systemImage: "exclamationmark.triangle",
+                                    style: .error
+                                )
+                                return
+                            }
+                            exportDocument = BackupFileDocument(data: data)
+                            isExportingFile = true
+                        }
+                    } label: {
+                        Label("Save Backup File...", systemImage: "square.and.arrow.up")
+                    }
+
                     Button {
                         Task {
                             if let json = await env.exportBackupString() {
@@ -317,41 +363,40 @@ public struct ImportExportSheet: View {
                             }
                         }
                     } label: {
-                        Label("Copy Backup JSON to Clipboard", systemImage: "square.and.arrow.up")
+                        Label("Copy Backup JSON to Clipboard", systemImage: "doc.on.doc")
                     }
+                } header: {
+                    Text("Export Backup")
+                } footer: {
+                    Text(
+                        "Save a JSON backup of your settings and saved stories to On My iPhone or iCloud Drive."
+                    )
                 }
 
                 Section {
-                    TextEditor(text: $jsonBuffer)
-                        .font(.system(size: 12.5, design: .monospaced))
-                        .frame(minHeight: 150)
                     Button {
-                        isImporting = true
-                        Task {
-                            await env.importBackupString(jsonBuffer)
-                            isImporting = false
-                            dismiss()
-                        }
+                        isImportingFile = true
                     } label: {
                         if isImporting {
-                            ProgressView()
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                Text("Restoring Backup...")
+                            }
                         } else {
-                            Label("Import JSON", systemImage: "square.and.arrow.down")
+                            Label("Choose Backup File...", systemImage: "folder")
                         }
                     }
-                    .disabled(
-                        jsonBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
-                            .isEmpty || isImporting
-                    )
+                    .disabled(isImporting)
                 } header: {
-                    Text("Import")
+                    Text("Import Backup")
                 } footer: {
                     Text(
-                        "Paste a Toilet Hacker backup JSON or a HACK favorites ID array like [41234567, 41234890]."
+                        "Choose a Toilet Hacker backup (.json) from On My iPhone or iCloud Drive "
+                            + "to restore your settings and saved stories."
                     )
                 }
             }
-            .navigationTitle("Backup & Import")
+            .navigationTitle("Backup & Restore")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -360,6 +405,71 @@ public struct ImportExportSheet: View {
                         Button("Close") { dismiss() }
                     }
                 }
+                .fileExporter(
+                    isPresented: $isExportingFile,
+                    document: exportDocument,
+                    contentType: .json,
+                    defaultFilename: defaultBackupFilename
+                ) { result in
+                    switch result {
+                    case .success:
+                        env.showToast(
+                            "Backup file saved",
+                            systemImage: "checkmark.circle.fill",
+                            style: .success
+                        )
+                    case let .failure(error):
+                        env.showToast(
+                            error.localizedDescription,
+                            systemImage: "exclamationmark.triangle",
+                            style: .error
+                        )
+                    }
+                }
+                .fileImporter(
+                    isPresented: $isImportingFile,
+                    allowedContentTypes: [.json],
+                    allowsMultipleSelection: false
+                ) { result in
+                    handleFileImport(result)
+                }
+        }
+    }
+
+    private func handleFileImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case let .success(urls):
+            guard let url = urls.first else { return }
+            isImporting = true
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer {
+                if accessed {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
+            do {
+                let fileData = try Data(contentsOf: url)
+                Task {
+                    let succeeded = await env.importBackupData(fileData)
+                    isImporting = false
+                    if succeeded {
+                        dismiss()
+                    }
+                }
+            } catch {
+                isImporting = false
+                env.showToast(
+                    error.localizedDescription,
+                    systemImage: "exclamationmark.triangle",
+                    style: .error
+                )
+            }
+        case let .failure(error):
+            env.showToast(
+                error.localizedDescription,
+                systemImage: "exclamationmark.triangle",
+                style: .error
+            )
         }
     }
 }

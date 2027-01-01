@@ -532,4 +532,93 @@ struct AllSettingsTests {
             ) == .feed(.show)
         )
     }
+
+    @Test func syncSettingsToiCloudRoundTripsThroughSQLite() async throws {
+        let store = try SQLiteStore(path: ":memory:")
+        var settings = AppSettings()
+        settings.syncSettingsToiCloud = false
+        try await store.saveSettings(settings)
+
+        let loaded = await store.loadSettings()
+        #expect(loaded.syncSettingsToiCloud == false)
+
+        // Legacy payloads missing the new key default to true
+        let legacyJSON = Data("{}".utf8)
+        let decodedLegacy = try JSONDecoder().decode(AppSettings.self, from: legacyJSON)
+        #expect(decodedLegacy.syncSettingsToiCloud == true)
+    }
+
+    @Test func bootstrapRestoresSettingsFromiCloudOnFreshInstall() async throws {
+        let store = try SQLiteStore(path: ":memory:")
+        let repo = HNRepository(
+            http: SettingsTestHTTP { _ in HTTPResponse(statusCode: 200) },
+            sessionStore: InMemorySessionStore(),
+            store: store
+        )
+
+        final class InMemoryBacking: CloudKeyValueBacking, @unchecked Sendable {
+            private let lock = NSLock()
+            private var values: [String: Data] = [:]
+
+            func data(forKey key: String) -> Data? {
+                lock.lock()
+                defer { lock.unlock() }
+                return values[key]
+            }
+
+            func set(_ data: Data?, forKey key: String) {
+                lock.lock()
+                defer { lock.unlock() }
+                values[key] = data
+            }
+
+            @discardableResult
+            func synchronize() -> Bool { true }
+        }
+
+        let backing = InMemoryBacking()
+        let cloudSync = CloudSettingsSync(backing: backing)
+
+        var cloudSettings = AppSettings()
+        cloudSettings.theme = .oledBlack
+        cloudSettings.accent = .emerald
+        cloudSettings.font = .mono
+        cloudSettings.defaultFeed = .best
+        let cloudDate = Date(timeIntervalSince1970: 1_760_000_500)
+        cloudSync.push(cloudSettings, updatedAt: cloudDate)
+
+        let env = AppEnvironment(repository: repo, cloudSync: cloudSync)
+        await env.bootstrap()
+
+        #expect(env.settings == cloudSettings)
+        #expect(env.lastCloudSyncDate == cloudDate)
+
+        let persisted = try #require(await store.loadSavedSettingsRecord())
+        #expect(persisted.settings == cloudSettings)
+        #expect(abs(persisted.updatedAt.timeIntervalSince1970 - cloudDate.timeIntervalSince1970) < 0.001)
+    }
+
+    @Test func importBackupDataRestoresSettings() async throws {
+        let sourceStore = try SQLiteStore(path: ":memory:")
+        var saved = AppSettings()
+        saved.theme = .paper
+        saved.accent = .cobalt
+        saved.rowPaddingPoints = 16
+        try await sourceStore.saveSettings(saved)
+
+        let backupData = try await sourceStore.exportBackupJSON()
+
+        let targetStore = try SQLiteStore(path: ":memory:")
+        let targetRepo = HNRepository(
+            http: SettingsTestHTTP { _ in HTTPResponse(statusCode: 200) },
+            sessionStore: InMemorySessionStore(),
+            store: targetStore
+        )
+        let targetEnv = AppEnvironment(repository: targetRepo)
+
+        let succeeded = await targetEnv.importBackupData(backupData)
+        #expect(succeeded == true)
+        #expect(targetEnv.settings == saved)
+        #expect(targetEnv.toast?.text == "Settings restored from backup")
+    }
 }
