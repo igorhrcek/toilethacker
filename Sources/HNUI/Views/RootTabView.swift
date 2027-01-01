@@ -58,7 +58,7 @@ public struct RootTabView: View {
             .preferredColorScheme(env.settings.theme.preferredColorScheme)
 
             ToastOverlay(toast: env.toast, palette: palette)
-                .padding(.bottom, 52)
+                .padding(.bottom, 74)
                 .allowsHitTesting(false)
         }
         .tint(palette.accent)

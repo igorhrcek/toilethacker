@@ -231,7 +231,7 @@ public struct UserProfileView: View {
                                 .fill(palette.accent)
                         )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileButtonStyle())
 
                 Button {
                     env.presentAuth(mode: .signUp)
@@ -246,7 +246,7 @@ public struct UserProfileView: View {
                                 .fill(palette.surface)
                         )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileButtonStyle())
             }
             .padding(.horizontal, 28)
             .padding(.top, 6)
@@ -378,6 +378,7 @@ private struct UserActivityListView: View {
                     }
                 }
                 .listStyle(.plain)
+                .environment(\.defaultMinListRowHeight, 1)
                 .scrollContentBackground(.hidden)
                 .refreshable {
                     await loadItems()

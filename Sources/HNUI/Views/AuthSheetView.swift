@@ -21,16 +21,16 @@ public struct AuthSheetView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
-                    // Clean branding header
+                    // Clean branding header using the user's active app icon
                     VStack(spacing: 8) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(palette.accent)
-                                .frame(width: 56, height: 56)
-                            Text("Y")
-                                .font(.system(size: 30, weight: .bold, design: .rounded))
-                                .foregroundStyle(.white)
-                        }
+                        brandIcon
+                            .frame(width: 60, height: 60)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(palette.separator, lineWidth: 0.75)
+                            }
+                            .shadow(color: .black.opacity(0.16), radius: 6, y: 3)
                         Text("Hacker News Account")
                             .font(.system(size: 21, weight: .bold))
                             .foregroundStyle(palette.primaryText)
@@ -125,7 +125,7 @@ public struct AuthSheetView: View {
                                 .fill(viewModel.canSubmit ? palette.accent : palette.accent.opacity(0.4))
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactileButtonStyle())
                     .disabled(!viewModel.canSubmit)
 
                     HStack(spacing: 6) {
@@ -150,5 +150,30 @@ public struct AuthSheetView: View {
             }
         }
         .tint(palette.accent)
+    }
+
+    @ViewBuilder
+    private var brandIcon: some View {
+        #if os(iOS)
+            if let uiImage = UIImage(named: env.settings.appIcon.previewAssetName) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                fallbackBrandIcon
+            }
+        #else
+            fallbackBrandIcon
+        #endif
+    }
+
+    private var fallbackBrandIcon: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(palette.accent)
+            Text("Y")
+                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+        }
     }
 }

@@ -1,9 +1,12 @@
 import SwiftUI
 
 /// Non-intrusive floating pill toast for optimistic action feedback.
+/// Enters and exits cleanly along the same bottom axis (no bounce, honors Reduce Motion).
 public struct ToastOverlay: View {
     public let toast: ToastMessage?
     public let palette: ThemePalette
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(toast: ToastMessage?, palette: ThemePalette) {
         self.toast = toast
@@ -32,10 +35,23 @@ public struct ToastOverlay: View {
                 Capsule(style: .continuous)
                     .strokeBorder(palette.separator, lineWidth: 0.5)
             )
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-            .padding(.bottom, 16)
+            .transition(toastTransition)
+            .padding(.bottom, 8)
             .padding(.horizontal, 20)
         }
+    }
+
+    private var toastTransition: AnyTransition {
+        if reduceMotion {
+            return .opacity
+        }
+        return .asymmetric(
+            insertion: .move(edge: .bottom)
+                .combined(with: .scale(scale: 0.96, anchor: .bottom))
+                .combined(with: .opacity),
+            removal: .move(edge: .bottom)
+                .combined(with: .opacity)
+        )
     }
 
     private func iconColor(for style: ToastMessage.Style) -> Color {

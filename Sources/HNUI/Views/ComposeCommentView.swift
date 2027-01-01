@@ -57,52 +57,52 @@ public struct ComposeCommentView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            // Crisp Octal-style half-sheet header: circular X, centered title, pill Send
-            HStack {
-                Button {
-                    saveDraftIfNeeded()
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(palette.primaryText)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(palette.surface))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close")
-
-                Spacer()
-
+            // Crisp half-sheet header: true centered title independent of button widths
+            ZStack {
                 Text(sheetTitle)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(palette.primaryText)
 
-                Spacer()
-
-                Button {
-                    Task { await submit() }
-                } label: {
-                    Group {
-                        if isSubmitting {
-                            ProgressView()
-                                .tint(.white)
-                                .scaleEffect(0.8)
-                        } else {
-                            Text(isEditMode ? "Save" : "Send")
-                                .font(.system(size: 14.5, weight: .semibold))
-                        }
+                HStack {
+                    Button {
+                        saveDraftIfNeeded()
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(palette.primaryText)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(palette.surface))
                     }
-                    .foregroundStyle(canSubmit ? Color.white : palette.tertiaryText)
-                    .frame(minWidth: 66, minHeight: 34)
-                    .padding(.horizontal, 12)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(canSubmit ? palette.accent : palette.elevatedSurface)
-                    )
+                    .buttonStyle(TactileButtonStyle(pressedScale: 0.94))
+                    .accessibilityLabel("Close")
+
+                    Spacer()
+
+                    Button {
+                        Task { await submit() }
+                    } label: {
+                        Group {
+                            if isSubmitting {
+                                ProgressView()
+                                    .tint(.white)
+                                    .scaleEffect(0.8)
+                            } else {
+                                Text(isEditMode ? "Save" : "Send")
+                                    .font(.system(size: 14.5, weight: .semibold))
+                            }
+                        }
+                        .foregroundStyle(canSubmit ? Color.white : palette.tertiaryText)
+                        .frame(minWidth: 66, minHeight: 34)
+                        .padding(.horizontal, 12)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(canSubmit ? palette.accent : palette.elevatedSurface)
+                        )
+                    }
+                    .buttonStyle(TactileButtonStyle())
+                    .disabled(!canSubmit)
                 }
-                .buttonStyle(.plain)
-                .disabled(!canSubmit)
             }
             .padding(.horizontal, 16)
             .padding(.top, 18)

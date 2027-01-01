@@ -9,6 +9,7 @@ public struct ArticlePreviewImageView: View {
     public let cornerRadius: CGFloat
     public let palette: ThemePalette
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var imageURL: URL?
 
     public init(
@@ -28,7 +29,7 @@ public struct ArticlePreviewImageView: View {
             if let imageURL {
                 AsyncImage(
                     url: imageURL,
-                    transaction: Transaction(animation: .easeInOut(duration: 0.2))
+                    transaction: Transaction(animation: reduceMotion ? nil : HNMotion.quick)
                 ) { phase in
                     if case let .success(image) = phase {
                         image

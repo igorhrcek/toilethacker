@@ -121,13 +121,13 @@ public final class AppEnvironment {
         style: ToastMessage.Style = .info
     ) {
         toastDismissTask?.cancel()
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+        withAnimation(HNMotion.toastEnter) {
             toast = ToastMessage(text, systemImage: systemImage, style: style)
         }
         toastDismissTask = Task {
-            try? await Task.sleep(for: .seconds(2.4))
+            try? await Task.sleep(for: .seconds(2.2))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.25)) {
+            withAnimation(HNMotion.toastExit) {
                 toast = nil
             }
         }

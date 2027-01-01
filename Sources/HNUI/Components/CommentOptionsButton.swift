@@ -241,7 +241,7 @@ public struct CommentOptionsConfig {
         }
 
         override public func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-            bounds.insetBy(dx: -8, dy: -8).contains(point)
+            bounds.insetBy(dx: -10, dy: -10).contains(point)
         }
     }
 #else

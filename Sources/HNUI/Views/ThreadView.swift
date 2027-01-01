@@ -7,6 +7,7 @@ import SwiftUI
 public struct ThreadView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.colorScheme) private var systemColorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var viewModel: ThreadViewModel
     @State private var hasLoaded = false
@@ -152,7 +153,7 @@ public struct ThreadView: View {
                             .accessibilityLabel("Save story")
                         } else if env.settings.showToolbarSearchIcon || viewModel.isSearching {
                             Button {
-                                withAnimation(.easeInOut(duration: 0.18)) {
+                                withAnimation(HNMotion.adaptive(HNMotion.quick, reduceMotion: reduceMotion)) {
                                     viewModel.isSearching.toggle()
                                     if !viewModel.isSearching {
                                         viewModel.searchQuery = ""
@@ -171,7 +172,10 @@ public struct ThreadView: View {
                         Menu {
                             if !env.settings.showToolbarSearchIcon || isStoryHeaderScrolledOff {
                                 Button {
-                                    withAnimation(.easeInOut(duration: 0.18)) {
+                                    withAnimation(HNMotion.adaptive(
+                                        HNMotion.quick,
+                                        reduceMotion: reduceMotion
+                                    )) {
                                         viewModel.isSearching.toggle()
                                     }
                                 } label: {
@@ -282,12 +286,12 @@ public struct ThreadView: View {
                     )
                     .frame(maxWidth: .infinity)
                     .onAppear {
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(HNMotion.adaptive(HNMotion.quick, reduceMotion: reduceMotion)) {
                             isStoryHeaderScrolledOff = false
                         }
                     }
                     .onDisappear {
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(HNMotion.adaptive(HNMotion.quick, reduceMotion: reduceMotion)) {
                             isStoryHeaderScrolledOff = true
                         }
                     }
@@ -341,7 +345,7 @@ public struct ThreadView: View {
                         typography: typography,
                         onTapCollapse: {
                             guard env.settings.collapseBehavior == .tap else { return }
-                            withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
+                            withAnimation(HNMotion.adaptive(HNMotion.collapse, reduceMotion: reduceMotion)) {
                                 viewModel.toggleCollapse(
                                     row.id,
                                     haptics: env.settings.hapticLevel == .full
@@ -415,7 +419,7 @@ public struct ThreadView: View {
 
                 // Bottom breathing space so FloatingComposeButton never covers the last comment
                 Color.clear
-                    .frame(height: 72)
+                    .frame(height: 84)
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
                     .listRowBackground(palette.background)
@@ -432,7 +436,7 @@ public struct ThreadView: View {
     }
 
     private func performCollapseToTop(rowID: Int, proxy: ScrollViewProxy) {
-        withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
+        withAnimation(HNMotion.adaptive(HNMotion.collapse, reduceMotion: reduceMotion)) {
             if let rootID = viewModel.collapseToTop(for: rowID, haptics: env.settings.hapticsEnabled) {
                 viewModel.currentTopVisibleCommentID = rootID
                 proxy.scrollTo(rootID, anchor: .top)
@@ -534,7 +538,7 @@ public struct ThreadView: View {
                             .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
+                            .frame(height: 36)
                             .background(Capsule().fill(palette.accent))
                     }
                     .buttonStyle(.borderless)
@@ -578,15 +582,15 @@ public struct ThreadView: View {
 
                 Spacer()
             }
-            .padding(.top, 4)
-
+            .padding(.top, 2)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(palette.separator)
                 .frame(height: 0.5)
-                .padding(.top, 6)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
     }
 
     private func actionPill(

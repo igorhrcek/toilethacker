@@ -213,8 +213,11 @@ private struct AppearanceSettingsView: View {
                         ColorPicker("Custom", selection: customColorBinding, supportsOpacity: false)
                             .labelsHidden()
                     }
-                    HStack(spacing: 14) {
-                        ForEach(AppSettings.AccentPalette.presetCases) { accent in
+                    HStack(spacing: 0) {
+                        ForEach(
+                            Array(AppSettings.AccentPalette.presetCases.enumerated()),
+                            id: \.element.id
+                        ) { index, accent in
                             let color = ThemePalette.accentColor(for: accent)
                             Button {
                                 PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
@@ -230,9 +233,14 @@ private struct AppearanceSettingsView: View {
                                             .frame(width: 34, height: 34)
                                     }
                                 }
+                                .frame(width: 34, height: 34)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TactileButtonStyle(pressedScale: 0.92))
                             .accessibilityLabel(accent.title)
+
+                            if index < AppSettings.AccentPalette.presetCases.count - 1 {
+                                Spacer(minLength: 0)
+                            }
                         }
                     }
                 }
@@ -291,7 +299,7 @@ private struct AppearanceSettingsView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileButtonStyle(pressedScale: 0.95))
                         .accessibilityLabel("\(choice.title) app icon")
                     }
                 }

@@ -188,7 +188,10 @@ public struct SearchView: View {
                                 }
                             )
                         }
-                        Divider().overlay(palette.separator).padding(.leading, 16)
+                        Rectangle()
+                            .fill(palette.separator)
+                            .frame(height: 0.5)
+                            .padding(.leading, 16)
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
@@ -201,6 +204,7 @@ public struct SearchView: View {
                 }
             }
             .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 1)
             .scrollContentBackground(.hidden)
         }
     }
@@ -295,13 +299,17 @@ public struct SearchView: View {
     }
 
     private func shortcutRow(_ token: String, description: String) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Text(token)
                 .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
                 .foregroundStyle(palette.accent)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(RoundedRectangle(cornerRadius: 6).fill(palette.elevatedSurface))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3.5)
+                .frame(width: 102, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(palette.elevatedSurface)
+                )
             Text(description)
                 .font(.system(size: 13))
                 .foregroundStyle(palette.secondaryText)

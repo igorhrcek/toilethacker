@@ -14,7 +14,7 @@ public struct FloatingComposeButton: View {
         Button(action: action) {
             iconView
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileButtonStyle(pressedScale: 0.94))
         .accessibilityLabel("Add comment to story")
         .accessibilityIdentifier("floating-add-comment")
     }

@@ -123,7 +123,10 @@ public struct SavedView: View {
                                 }
                             )
                         }
-                        Divider().overlay(palette.separator).padding(.leading, 16)
+                        Rectangle()
+                            .fill(palette.separator)
+                            .frame(height: 0.5)
+                            .padding(.leading, 16)
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
@@ -138,6 +141,7 @@ public struct SavedView: View {
                 }
             }
             .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 1)
             .scrollContentBackground(.hidden)
         }
     }
@@ -177,7 +181,10 @@ public struct SavedView: View {
                                 selectedStory = entry.item
                             }
                         )
-                        Divider().overlay(palette.separator).padding(.leading, 16)
+                        Rectangle()
+                            .fill(palette.separator)
+                            .frame(height: 0.5)
+                            .padding(.leading, 16)
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
@@ -185,6 +192,7 @@ public struct SavedView: View {
                 }
             }
             .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 1)
             .scrollContentBackground(.hidden)
         }
     }

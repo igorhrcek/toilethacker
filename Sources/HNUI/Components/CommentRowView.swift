@@ -221,7 +221,7 @@ public struct CommentRowView: View {
                                 onFlag: onFlag
                             )
                         )
-                        .frame(width: 28, height: 16)
+                        .frame(width: 24, height: 16)
 
                         HStack(spacing: 3) {
                             Image(systemName: "clock")
