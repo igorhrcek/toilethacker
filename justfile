@@ -59,10 +59,10 @@ release *ARGS:
     BUILD=$(( $(git rev-list --count HEAD) + 10 ))
     TAG="v${VERSION}"
     CURRENT_BODY=$(gh release view "$TAG" --json body -q '.body' 2>/dev/null || true)
-    if [ -z "$(printf '%s' "$CURRENT_BODY" | tr -d '[:space:]')" ] && [ -f CHANGELOG.md ]; then
-      NOTES=$(python3 -c 'import pathlib, re, sys; text = pathlib.Path("CHANGELOG.md").read_text(); m = re.search(rf"^## {re.escape(sys.argv[1])}\b[^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S); print(m.group(1).strip() if m else "")' "$TAG")
-      if [ -n "$NOTES" ]; then
-        printf '%s\n' "$NOTES" | gh release edit "$TAG" --notes-file -
+    if [ -f CHANGELOG.md ]; then
+      UPDATED_BODY=$(CURRENT_BODY="$CURRENT_BODY" python3 -c 'import os, pathlib, re, sys; tag = sys.argv[1]; body = os.environ.get("CURRENT_BODY", "").strip(); stripped = re.sub(r"(?m)^\*\*Full Changelog\*\*:.*$", "", body).strip(); text = pathlib.Path("CHANGELOG.md").read_text(); m = re.search(rf"^## {re.escape(tag)}\b[^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S); notes = m.group(1).strip() if m else ""; link = re.search(r"(?m)^(\*\*Full Changelog\*\*:.*)$", body); print(notes + ("\n\n" + link.group(1) if link else "") if (not stripped and notes) else "")' "$TAG")
+      if [ -n "$UPDATED_BODY" ]; then
+        printf '%s\n' "$UPDATED_BODY" | gh release edit "$TAG" --notes-file -
       fi
     fi
     just ipa
