@@ -24,6 +24,7 @@ public final class ThreadViewModel {
 
     public var searchMatchIDs: [Int] = []
     public var activeMatchIndex: Int = 0
+    @ObservationIgnored private var activeNewCommentCursor: Int = -1
 
     // Active navigation / sheets
     @ObservationIgnored public var currentTopVisibleCommentID: Int?
@@ -136,6 +137,20 @@ public final class ThreadViewModel {
 
     public func ancestors(of id: Int) -> [FlatCommentRow] {
         engine?.ancestors(of: id) ?? []
+    }
+
+    /// Steps to the next brand-new comment since the user's last visit, automatically expanding
+    /// any collapsed ancestors so the comment is guaranteed to be visible for scrolling.
+    public func stepNextNewComment() -> Int? {
+        guard var current = engine else { return nil }
+        let newIDs = current.allRows.filter(\.isNewSinceLastVisit).map(\.id)
+        guard !newIDs.isEmpty else { return nil }
+        activeNewCommentCursor = (activeNewCommentCursor + 1) % newIDs.count
+        let targetID = newIDs[activeNewCommentCursor]
+        current.expandAncestors(of: targetID)
+        engine = current
+        visibleRows = current.visibleRows
+        return targetID
     }
 
     /// Expands ancestors of the current search match and returns its comment ID to scroll to.

@@ -15,6 +15,7 @@ public struct StoryRowView: View {
     public let showRankNumber: Bool
     public let cleanPrefixes: Bool
     public let tintMetadataAccent: Bool
+    public let showPreviewPlaceholderImage: Bool
     public let palette: ThemePalette
     public let typography: ThemeTypography
     public let onTapStory: () -> Void
@@ -32,6 +33,7 @@ public struct StoryRowView: View {
         showRankNumber: Bool = false,
         cleanPrefixes: Bool = false,
         tintMetadataAccent: Bool = false,
+        showPreviewPlaceholderImage: Bool = false,
         palette: ThemePalette,
         typography: ThemeTypography,
         onTapStory: @escaping () -> Void,
@@ -48,6 +50,7 @@ public struct StoryRowView: View {
         self.showRankNumber = showRankNumber
         self.cleanPrefixes = cleanPrefixes
         self.tintMetadataAccent = tintMetadataAccent
+        self.showPreviewPlaceholderImage = showPreviewPlaceholderImage
         self.palette = palette
         self.typography = typography
         self.onTapStory = onTapStory
@@ -72,7 +75,7 @@ public struct StoryRowView: View {
         let titleInfo = parsedTitle
         let isCompact = layoutStyle == .compact
 
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 12) {
                 if showRankNumber, let rank {
                     Text("\(rank)")
@@ -82,7 +85,8 @@ public struct StoryRowView: View {
                         .frame(minWidth: 20, alignment: .trailing)
                 }
 
-                // Left content column: unmistakable Large favicon or inline Small favicon
+                // Left content column: Compact hides top domain bar & icons; Standard/Full show full
+                // editorial metadata
                 Button(action: onTapStory) {
                     HStack(alignment: .top, spacing: 10) {
                         if !isCompact, siteIconStyle == .large, let host = item.rootHost {
@@ -95,41 +99,38 @@ public struct StoryRowView: View {
                             .padding(.top, 2)
                         }
 
-                        VStack(alignment: .leading, spacing: isCompact ? 3.5 : 5) {
-                            HStack(spacing: 5) {
-                                if let badge = titleInfo.badge {
-                                    Text(badge)
-                                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                                        .foregroundStyle(palette.accent)
-                                        .padding(.horizontal, 5.5)
-                                        .padding(.vertical, 1.5)
-                                        .background(Capsule().fill(palette.accent.opacity(0.14)))
-                                }
-
-                                if let domain = item.displayDomain {
-                                    if !isCompact, siteIconStyle == .small, let host = item.rootHost {
-                                        FaviconView(
-                                            host: host,
-                                            palette: palette,
-                                            style: .small,
-                                            colorMode: siteIconColorMode
-                                        )
+                        VStack(alignment: .leading, spacing: isCompact ? 4 : 5) {
+                            if !isCompact {
+                                HStack(spacing: 5) {
+                                    if let badge = titleInfo.badge {
+                                        prefixBadge(badge)
                                     }
-                                    Text(domain)
-                                        .font(typography.metadata)
-                                        .foregroundStyle(
-                                            tintMetadataAccent ? palette.accent : palette
-                                                .secondaryText
-                                        )
-                                        .lineLimit(1)
-                                } else if item.kind == .job {
-                                    Text("YC Job")
-                                        .font(typography.metadataBold)
-                                        .foregroundStyle(palette.accent)
-                                } else if titleInfo.badge == nil {
-                                    Text("Hacker News")
-                                        .font(typography.metadata)
-                                        .foregroundStyle(palette.secondaryText)
+
+                                    if let domain = item.displayDomain {
+                                        if siteIconStyle == .small, let host = item.rootHost {
+                                            FaviconView(
+                                                host: host,
+                                                palette: palette,
+                                                style: .small,
+                                                colorMode: siteIconColorMode
+                                            )
+                                        }
+                                        Text(domain)
+                                            .font(typography.metadata)
+                                            .foregroundStyle(
+                                                tintMetadataAccent ? palette.accent : palette
+                                                    .secondaryText
+                                            )
+                                            .lineLimit(1)
+                                    } else if item.kind == .job {
+                                        Text("YC Job")
+                                            .font(typography.metadataBold)
+                                            .foregroundStyle(palette.accent)
+                                    } else if titleInfo.badge == nil {
+                                        Text("Hacker News")
+                                            .font(typography.metadata)
+                                            .foregroundStyle(palette.secondaryText)
+                                    }
                                 }
                             }
 
@@ -140,7 +141,23 @@ public struct StoryRowView: View {
                                 .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
 
-                            HStack(spacing: 10) {
+                            HStack(spacing: isCompact ? 8 : 10) {
+                                if isCompact, let badge = titleInfo.badge {
+                                    prefixBadge(badge)
+                                }
+
+                                if isCompact, let domain = item.displayDomain {
+                                    Text(domain)
+                                        .foregroundStyle(
+                                            tintMetadataAccent ? palette.accent : palette.tertiaryText
+                                        )
+                                        .lineLimit(1)
+                                } else if isCompact, item.kind == .job {
+                                    Text("YC Job")
+                                        .fontWeight(.semibold)
+                                        .foregroundStyle(palette.accent)
+                                }
+
                                 HStack(spacing: 3) {
                                     Image(systemName: isUpvoted ? "arrow.up.circle.fill" : "arrow.up")
                                         .font(.system(size: 10.5, weight: .semibold))
@@ -188,35 +205,60 @@ public struct StoryRowView: View {
                 // Right comment pill: always 1-tap to discussion
                 if item.kind != .job {
                     Button(action: onTapComments) {
-                        VStack(spacing: 2) {
-                            Image(systemName: "bubble.right")
-                                .font(.system(size: 12, weight: .medium))
-                            Text("\(item.descendants)")
-                                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                                .monospacedDigit()
+                        if isCompact {
+                            HStack(spacing: 3.5) {
+                                Image(systemName: "bubble.right")
+                                    .font(.system(size: 11, weight: .medium))
+                                Text("\(item.descendants)")
+                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                            }
+                            .foregroundStyle(
+                                item.descendants > 0 ? palette.secondaryText : palette.tertiaryText
+                            )
+                            .padding(.horizontal, 8)
+                            .frame(minWidth: 46, minHeight: 30)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(palette.surface)
+                            )
+                        } else {
+                            VStack(spacing: 2) {
+                                Image(systemName: "bubble.right")
+                                    .font(.system(size: 12, weight: .medium))
+                                Text("\(item.descendants)")
+                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                            }
+                            .foregroundStyle(
+                                item.descendants > 0 ? palette.secondaryText : palette.tertiaryText
+                            )
+                            .frame(width: 44, height: 46)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(palette.surface)
+                            )
                         }
-                        .foregroundStyle(item.descendants > 0 ? palette.secondaryText : palette.tertiaryText)
-                        .frame(width: 44, height: isCompact ? 38 : 46)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(palette.surface)
-                        )
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("\(item.descendants) comments")
                 }
             }
 
-            if layoutStyle == .full, let articleURL = item.url {
-                Button(action: onTapStory) {
+            if layoutStyle == .full {
+                if showPreviewPlaceholderImage {
+                    samplePreviewHero
+                        .padding(.top, 10)
+                } else if let articleURL = item.url {
                     ArticlePreviewImageView(
                         articleURL: articleURL,
-                        height: 168,
+                        height: 172,
                         cornerRadius: 12,
-                        palette: palette
+                        topPadding: 10,
+                        palette: palette,
+                        onTap: onTapStory
                     )
                 }
-                .buttonStyle(.borderless)
             }
         }
         .padding(
@@ -225,5 +267,49 @@ public struct StoryRowView: View {
         )
         .padding(.horizontal, 16)
         .background(palette.background)
+    }
+
+    private func prefixBadge(_ badge: String) -> some View {
+        Text(badge)
+            .font(.system(size: 10, weight: .bold, design: .rounded))
+            .foregroundStyle(palette.accent)
+            .padding(.horizontal, 5.5)
+            .padding(.vertical, 1.5)
+            .background(Capsule().fill(palette.accent.opacity(0.14)))
+    }
+
+    private var samplePreviewHero: some View {
+        ZStack(alignment: .bottomLeading) {
+            LinearGradient(
+                colors: [
+                    palette.accent.opacity(palette.isDark ? 0.34 : 0.24),
+                    palette.elevatedSurface,
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "photo.on.rectangle.angled")
+                        .font(.system(size: 12, weight: .semibold))
+                    Text("Featured Article Image")
+                        .font(.system(size: 11.5, weight: .semibold))
+                }
+                .foregroundStyle(palette.accent)
+
+                Text(item.displayDomain ?? "article preview")
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .foregroundStyle(palette.secondaryText)
+            }
+            .padding(14)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 116)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(palette.separator, lineWidth: 0.5)
+        }
     }
 }

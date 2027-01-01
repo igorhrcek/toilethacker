@@ -1,68 +1,183 @@
 import Foundation
 
-/// Lightweight, memory-cached OpenGraph / Twitter Card featured image fetcher.
-/// Reads only the first chunk of HTML, extracts `og:image` / `twitter:image`,
-/// caches both hits and misses in memory, and coalesces duplicate in-flight requests.
+/// High-speed, memory-cached OpenGraph / Twitter Card featured image fetcher.
+/// Streams only up to 48 KB (stopping early at `</head>`) when using `URLSession`,
+/// caches resolved image URLs & image bytes in memory, and coalesces duplicate requests.
 public actor ArticlePreviewFetcher {
     public static let shared = ArticlePreviewFetcher()
 
-    private struct CacheEntry: Sendable {
+    private struct URLCacheEntry: Sendable {
         let imageURL: URL?
     }
 
-    private let http: HTTPClientProtocol
-    private var cache: [URL: CacheEntry] = [:]
-    private var inFlight: [URL: Task<URL?, Never>] = [:]
+    private let http: HTTPClientProtocol?
+    private let session: URLSession
+    private var urlCache: [URL: URLCacheEntry] = [:]
+    private var imageDataCache: [URL: Data] = [:]
+    private var inFlightURL: [URL: Task<URL?, Never>] = [:]
+    private var inFlightData: [URL: Task<Data?, Never>] = [:]
 
-    public init(http: HTTPClientProtocol = URLSessionHTTPClient()) {
+    private static let userAgent =
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) " +
+        "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+
+    public init(http: HTTPClientProtocol? = nil) {
         self.http = http
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 5
+        config.timeoutIntervalForResource = 8
+        config.urlCache = URLCache.shared
+        session = URLSession(configuration: config)
     }
 
-    public func featuredImageURL(for articleURL: URL) async -> URL? {
-        if let cached = cache[articleURL] {
-            return cached.imageURL
+    /// Synchronous cache lookup so views already backed by cached bytes paint on frame 0.
+    public func cachedImageData(for articleURL: URL) -> Data? {
+        imageDataCache[articleURL]
+    }
+
+    /// Resolves the article's featured image URL and downloads its image bytes (both cached in memory).
+    public func featuredImageData(for articleURL: URL) async -> Data? {
+        if let cached = imageDataCache[articleURL] {
+            return cached
         }
-        if let existing = inFlight[articleURL] {
+        if let existing = inFlightData[articleURL] {
             return await existing.value
         }
 
-        let httpClient = http
-        let userAgent =
-            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) " +
-            "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+        let task = Task<Data?, Never> {
+            guard let imgURL = await self.featuredImageURL(for: articleURL) else {
+                return nil
+            }
+            return await self.downloadImageBytes(from: imgURL)
+        }
+
+        inFlightData[articleURL] = task
+        let data = await task.value
+        inFlightData[articleURL] = nil
+
+        if let data, !data.isEmpty {
+            if imageDataCache.count > 120 {
+                imageDataCache.removeAll(keepingCapacity: true)
+            }
+            imageDataCache[articleURL] = data
+        }
+        return data
+    }
+
+    /// Extracts and caches the OpenGraph / Twitter Card image URL for an article.
+    public func featuredImageURL(for articleURL: URL) async -> URL? {
+        if let cached = urlCache[articleURL] {
+            return cached.imageURL
+        }
+        if let existing = inFlightURL[articleURL] {
+            return await existing.value
+        }
+
         let task = Task<URL?, Never> {
+            await self.fetchAndParseImageURL(for: articleURL)
+        }
+
+        inFlightURL[articleURL] = task
+        let resolved = await task.value
+        inFlightURL[articleURL] = nil
+
+        if urlCache.count > 400 {
+            urlCache.removeAll(keepingCapacity: true)
+        }
+        urlCache[articleURL] = URLCacheEntry(imageURL: resolved)
+        return resolved
+    }
+
+    private func fetchAndParseImageURL(for articleURL: URL) async -> URL? {
+        if let http {
             let request = HTTPRequest(
                 url: articleURL,
                 headers: [
                     "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
-                    "User-Agent": userAgent,
+                    "User-Agent": Self.userAgent,
                 ]
             )
-            guard let response = try? await httpClient.send(request),
+            guard let response = try? await http.send(request),
                   (200 ... 299).contains(response.statusCode),
                   !response.data.isEmpty
             else {
                 return nil
             }
-            // Only scan the first 64 KB where `<head>` metadata lives
-            let slice = response.data.prefix(65536)
-            let html = String(decoding: slice, as: UTF8.self)
+            let html = String(decoding: response.data.prefix(65536), as: UTF8.self)
             return Self.extractFeaturedImageURL(from: html, baseURL: response.url ?? articleURL)
         }
 
-        inFlight[articleURL] = task
-        let resolved = await task.value
-        inFlight[articleURL] = nil
+        // Fast streaming read: stop after 48 KB or as soon as `</head>` is encountered
+        var urlRequest = URLRequest(url: articleURL)
+        urlRequest.setValue("text/html,application/xhtml+xml;q=0.9,*/*;q=0.1", forHTTPHeaderField: "Accept")
+        urlRequest.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        urlRequest.timeoutInterval = 5
 
-        if cache.count > 400 {
-            cache.removeAll(keepingCapacity: true)
+        do {
+            let (bytes, response) = try await session.bytes(for: urlRequest)
+            guard let httpResp = response as? HTTPURLResponse,
+                  (200 ... 299).contains(httpResp.statusCode)
+            else {
+                return nil
+            }
+            if let mime = httpResp.mimeType?.lowercased(), !mime.contains("html"), !mime.contains("xml") {
+                return nil
+            }
+
+            var buffer = Data()
+            buffer.reserveCapacity(16384)
+            let maxBytes = 98304
+            let headClose = Data("</head>".utf8)
+
+            for try await byte in bytes {
+                buffer.append(byte)
+                if buffer.count >= maxBytes {
+                    break
+                }
+                if buffer.count >= 7, byte == 0x3E /* '>' */ {
+                    let tail = buffer.suffix(7)
+                    if String(decoding: tail, as: UTF8.self).lowercased() == "</head>" || tail == headClose {
+                        break
+                    }
+                }
+            }
+
+            let html = String(decoding: buffer, as: UTF8.self)
+            return Self.extractFeaturedImageURL(from: html, baseURL: httpResp.url ?? articleURL)
+        } catch {
+            return nil
         }
-        cache[articleURL] = CacheEntry(imageURL: resolved)
-        return resolved
+    }
+
+    private func downloadImageBytes(from imageURL: URL) async -> Data? {
+        if let http {
+            let request = HTTPRequest(url: imageURL, headers: ["User-Agent": Self.userAgent])
+            guard let response = try? await http.send(request),
+                  (200 ... 299).contains(response.statusCode),
+                  !response.data.isEmpty,
+                  response.data.count <= 6_000_000
+            else {
+                return nil
+            }
+            return response.data
+        }
+
+        var req = URLRequest(url: imageURL)
+        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        req.timeoutInterval = 6
+        guard let (data, response) = try? await session.data(for: req),
+              let httpResp = response as? HTTPURLResponse,
+              (200 ... 299).contains(httpResp.statusCode),
+              !data.isEmpty,
+              data.count <= 6_000_000
+        else {
+            return nil
+        }
+        return data
     }
 
     /// Pure, deterministic HTML `<meta>` parser supporting `og:image`, `og:image:secure_url`,
-    /// `twitter:image`, and `twitter:image:src` in any attribute order.
+    /// `twitter:image`, and `twitter:image:src` in any attribute order (safe with Unicode).
     public static func extractFeaturedImageURL(from html: String, baseURL: URL) -> URL? {
         let priorityKeys = [
             "og:image:secure_url",
@@ -127,34 +242,37 @@ public actor ArticlePreviewFetcher {
         return url
     }
 
+    /// Unicode-safe case-insensitive HTML attribute extractor operating directly on `tag`.
     private static func attributeValue(_ name: String, in tag: String) -> String? {
-        let lower = tag.lowercased()
-        var cursor = lower.startIndex
+        var cursor = tag.startIndex
 
-        while let range = lower.range(of: name, range: cursor ..< lower.endIndex) {
-            // Ensure whole attribute name boundary before `name`
-            if range.lowerBound > lower.startIndex {
-                let prev = lower[lower.index(before: range.lowerBound)]
+        while let range = tag.range(
+            of: name,
+            options: .caseInsensitive,
+            range: cursor ..< tag.endIndex
+        ) {
+            if range.lowerBound > tag.startIndex {
+                let prev = tag[tag.index(before: range.lowerBound)]
                 if !prev.isWhitespace, prev != "/" {
                     cursor = range.upperBound
                     continue
                 }
             }
             var idx = range.upperBound
-            while idx < lower.endIndex, lower[idx].isWhitespace {
-                idx = lower.index(after: idx)
+            while idx < tag.endIndex, tag[idx].isWhitespace {
+                idx = tag.index(after: idx)
             }
-            guard idx < lower.endIndex, lower[idx] == "=" else {
+            guard idx < tag.endIndex, tag[idx] == "=" else {
                 cursor = range.upperBound
                 continue
             }
-            idx = lower.index(after: idx)
-            while idx < lower.endIndex, lower[idx].isWhitespace {
-                idx = lower.index(after: idx)
+            idx = tag.index(after: idx)
+            while idx < tag.endIndex, tag[idx].isWhitespace {
+                idx = tag.index(after: idx)
             }
-            guard idx < lower.endIndex else { return nil }
+            guard idx < tag.endIndex else { return nil }
 
-            let quote = lower[idx]
+            let quote = tag[idx]
             if quote == "\"" || quote == "'" {
                 let valStart = tag.index(after: idx)
                 guard let valEnd = tag[valStart...].firstIndex(of: quote) else { return nil }

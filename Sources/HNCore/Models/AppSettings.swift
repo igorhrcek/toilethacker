@@ -281,6 +281,22 @@ public struct AppSettings: Codable, Sendable, Equatable {
         }
     }
 
+    public enum NewCommentHighlightStyle: String, CaseIterable, Codable, Sendable, Identifiable {
+        case tinted
+        case badgeOnly
+        case off
+
+        public var id: String { rawValue }
+
+        public var title: String {
+            switch self {
+            case .tinted: "Tinted + Badge"
+            case .badgeOnly: "Badge Only"
+            case .off: "Off"
+            }
+        }
+    }
+
     public enum CollapseBehavior: String, CaseIterable, Codable, Sendable, Identifiable {
         case tap
         case swipeOnly
@@ -402,6 +418,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var collapseBehavior: CollapseBehavior = .tap
     public var showJumpToNextRoot: Bool = true
     public var showToolbarSearchIcon: Bool = true
+    public var newCommentHighlightStyle: NewCommentHighlightStyle = .tinted
     public var dimFlaggedComments: Bool = true
     public var comfortableReadingWidth: Bool = true
     public var hapticLevel: HapticLevel = .full
@@ -480,6 +497,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
         collapseBehavior = try c.decodeIfPresent(CollapseBehavior.self, forKey: .collapseBehavior) ?? .tap
         showJumpToNextRoot = try c.decodeIfPresent(Bool.self, forKey: .showJumpToNextRoot) ?? true
         showToolbarSearchIcon = try c.decodeIfPresent(Bool.self, forKey: .showToolbarSearchIcon) ?? true
+        newCommentHighlightStyle = try c
+            .decodeIfPresent(NewCommentHighlightStyle.self, forKey: .newCommentHighlightStyle) ?? .tinted
         dimFlaggedComments = try c.decodeIfPresent(Bool.self, forKey: .dimFlaggedComments) ?? true
         comfortableReadingWidth = try c.decodeIfPresent(Bool.self, forKey: .comfortableReadingWidth) ?? true
         hapticLevel = try c.decodeIfPresent(HapticLevel.self, forKey: .hapticLevel) ?? .full

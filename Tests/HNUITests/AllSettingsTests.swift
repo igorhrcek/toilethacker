@@ -270,6 +270,7 @@ struct AllSettingsTests {
         s.density = .spacious
         s.commentIndentPreset = .wide
         s.storyLayoutStyle = .full
+        s.newCommentHighlightStyle = .badgeOnly
         s.siteIconStyle = .large
         s.siteIconColorMode = .monochrome
         s.threadRailStyle = .accent
@@ -342,6 +343,47 @@ struct AllSettingsTests {
         """
         #expect(ArticlePreviewFetcher.extractFeaturedImageURL(from: svgOnlyHTML, baseURL: base) == nil)
         #expect(AppSettings.StoryLayoutStyle.allCases == [.compact, .standard, .full])
+        #expect(AppSettings.NewCommentHighlightStyle.allCases == [.tinted, .badgeOnly, .off])
+    }
+
+    @Test func newCommentNavigationCyclesAndExpandsCollapsedAncestors() {
+        let newNested = HNItem(id: 11, kind: .comment, author: "bob", text: "New reply", parentID: 10)
+        let parent = HNItem(
+            id: 10,
+            kind: .comment,
+            author: "alice",
+            text: "Old parent",
+            parentID: 1,
+            kids: [11],
+            children: [newNested]
+        )
+        let newRoot = HNItem(id: 20, kind: .comment, author: "carol", text: "New root", parentID: 1)
+        let story = HNItem(
+            id: 1,
+            kind: .story,
+            author: "pg",
+            title: "Test",
+            kids: [10, 20],
+            children: [parent, newRoot]
+        )
+
+        let engine = CommentTreeEngine(story: story, previouslySeenIDs: [10])
+        let vm = ThreadViewModel(story: story)
+        vm.engine = engine
+        vm.visibleRows = engine.visibleRows
+
+        #expect(vm.newCommentCount == 2)
+        vm.toggleCollapse(10, haptics: false)
+        #expect(vm.visibleRows.contains(where: { $0.id == 11 }) == false)
+
+        // First jump targets nested new comment 11 and auto-expands parent 10
+        let first = vm.stepNextNewComment()
+        #expect(first == 11)
+        #expect(vm.visibleRows.contains(where: { $0.id == 11 }) == true)
+
+        // Second jump targets new root comment 20, then wraps back to 11
+        #expect(vm.stepNextNewComment() == 20)
+        #expect(vm.stepNextNewComment() == 11)
     }
 
     @Test func widgetAndSafariDeepLinksRouteItemsUsersAndFeeds() throws {

@@ -105,10 +105,29 @@ public struct ThreadView: View {
                                 .lineLimit(1)
                             }
                             if viewModel.newCommentCount > 0 {
-                                Text("\(viewModel.newCommentCount) New")
-                                    .font(.system(size: 11, weight: .medium))
+                                Button {
+                                    if let nextID = viewModel.stepNextNewComment() {
+                                        PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
+                                        withAnimation(
+                                            HNMotion.adaptive(HNMotion.quick, reduceMotion: reduceMotion)
+                                        ) {
+                                            proxy.scrollTo(nextID, anchor: .top)
+                                        }
+                                    }
+                                } label: {
+                                    HStack(spacing: 3) {
+                                        Text("\(viewModel.newCommentCount) New")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .monospacedDigit()
+                                        Image(systemName: "arrow.down")
+                                            .font(.system(size: 8.5, weight: .bold))
+                                    }
                                     .foregroundStyle(palette.accent)
-                                    .monospacedDigit()
+                                }
+                                .buttonStyle(TactileButtonStyle(pressedScale: 0.94))
+                                .accessibilityLabel(
+                                    "Jump to next new comment, \(viewModel.newCommentCount) new"
+                                )
                             }
                         }
                     }
@@ -338,6 +357,7 @@ public struct ThreadView: View {
                         isBookmarked: env.bookmarkedIDs.contains(row.id),
                         isOwnComment: isOwn,
                         railStyle: env.settings.threadRailStyle,
+                        newCommentHighlightStyle: env.settings.newCommentHighlightStyle,
                         tintMetadataAccent: env.settings.tintMetadataAccent,
                         dimFlagged: env.settings.dimFlaggedComments,
                         highlightQuery: viewModel.isSearching ? viewModel.searchQuery : nil,
@@ -464,24 +484,25 @@ public struct ThreadView: View {
                 }
             }
 
-            Text(story.cleanTitle)
-                .font(typography.storyHeaderTitle)
-                .foregroundStyle(palette.primaryText)
-                .lineSpacing(2)
-                .textSelection(.enabled)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(story.cleanTitle)
+                    .font(typography.storyHeaderTitle)
+                    .foregroundStyle(palette.primaryText)
+                    .lineSpacing(2)
+                    .textSelection(.enabled)
 
-            if env.settings.storyLayoutStyle != .compact, let articleURL = story.url {
-                Button {
-                    env.openArticleURL(articleURL)
-                } label: {
+                if env.settings.storyLayoutStyle != .compact, let articleURL = story.url {
                     ArticlePreviewImageView(
                         articleURL: articleURL,
                         height: 192,
                         cornerRadius: 14,
-                        palette: palette
+                        topPadding: 12,
+                        palette: palette,
+                        onTap: {
+                            env.openArticleURL(articleURL)
+                        }
                     )
                 }
-                .buttonStyle(.borderless)
             }
 
             HStack(spacing: 10) {

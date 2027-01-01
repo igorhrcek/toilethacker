@@ -11,6 +11,7 @@ public struct CommentRowView: View {
     public let isBookmarked: Bool
     public let isOwnComment: Bool
     public let railStyle: AppSettings.ThreadRailStyle
+    public let newCommentHighlightStyle: AppSettings.NewCommentHighlightStyle
     public let tintMetadataAccent: Bool
     public let dimFlagged: Bool
     public let highlightQuery: String?
@@ -45,6 +46,7 @@ public struct CommentRowView: View {
         isBookmarked: Bool,
         isOwnComment: Bool,
         railStyle: AppSettings.ThreadRailStyle = .multiColor,
+        newCommentHighlightStyle: AppSettings.NewCommentHighlightStyle = .tinted,
         tintMetadataAccent: Bool = false,
         dimFlagged: Bool = true,
         highlightQuery: String?,
@@ -70,6 +72,7 @@ public struct CommentRowView: View {
         self.isBookmarked = isBookmarked
         self.isOwnComment = isOwnComment
         self.railStyle = railStyle
+        self.newCommentHighlightStyle = newCommentHighlightStyle
         self.tintMetadataAccent = tintMetadataAccent
         self.dimFlagged = dimFlagged
         self.highlightQuery = highlightQuery
@@ -151,10 +154,13 @@ public struct CommentRowView: View {
                             .background(Capsule().fill(palette.elevatedSurface))
                     }
 
-                    if row.isNewSinceLastVisit {
-                        Circle()
-                            .fill(palette.accent)
-                            .frame(width: 6, height: 6)
+                    if row.isNewSinceLastVisit, newCommentHighlightStyle != .off {
+                        Text("NEW")
+                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                            .foregroundStyle(palette.accent)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(Capsule().fill(palette.accent.opacity(0.16)))
                             .accessibilityLabel("New comment")
                     }
 
@@ -255,7 +261,14 @@ public struct CommentRowView: View {
         .padding(.trailing, 16)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .opacity((dimFlagged && (row.item.isDead || row.item.isDeleted)) ? 0.45 : 1.0)
-        .background(palette.background)
+        .background(rowBackground)
+        .overlay(alignment: .leading) {
+            if row.isNewSinceLastVisit, newCommentHighlightStyle == .tinted {
+                Rectangle()
+                    .fill(palette.accent.opacity(0.85))
+                    .frame(width: 2.5)
+            }
+        }
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(palette.separator)
@@ -321,6 +334,15 @@ public struct CommentRowView: View {
                 Button(role: .destructive, action: onFlag) {
                     Label("Flag", systemImage: "flag")
                 }
+            }
+        }
+    }
+
+    private var rowBackground: some View {
+        ZStack {
+            palette.background
+            if row.isNewSinceLastVisit, newCommentHighlightStyle == .tinted {
+                palette.accent.opacity(palette.isDark ? 0.085 : 0.055)
             }
         }
     }
