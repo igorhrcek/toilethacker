@@ -29,7 +29,7 @@ struct HNFeedTimelineProvider: TimelineProvider {
         }
         let targetFeed = feed
         Task {
-            let stories = await HNWidgetFetcher.fetchTopStories(for: targetFeed, count: 6)
+            let stories = await HNWidgetFetcher.fetchTopStories(for: targetFeed, count: 7)
             completion(HNFeedTimelineEntry(date: Date(), feed: targetFeed, stories: stories))
         }
     }
@@ -40,7 +40,7 @@ struct HNFeedTimelineProvider: TimelineProvider {
     ) {
         let targetFeed = feed
         Task {
-            let stories = await HNWidgetFetcher.fetchTopStories(for: targetFeed, count: 6)
+            let stories = await HNWidgetFetcher.fetchTopStories(for: targetFeed, count: 7)
             let now = Date()
             let entry = HNFeedTimelineEntry(date: now, feed: targetFeed, stories: stories)
             let nextRefresh = Calendar.current.date(byAdding: .minute, value: 15, to: now)
@@ -57,7 +57,7 @@ struct HNFeedWidgetView: View {
     private var visibleCount: Int {
         switch family {
         case .systemMedium: 2
-        case .systemLarge: 5
+        case .systemLarge: 6
         default: 2
         }
     }
@@ -70,10 +70,10 @@ struct HNFeedWidgetView: View {
         let stories = Array(entry.stories.prefix(visibleCount))
 
         VStack(alignment: .leading, spacing: 0) {
-            // Header: Feed name + interactive Refresh button
-            HStack {
+            // Header: Feed name + generous interactive Refresh button
+            HStack(alignment: .center) {
                 Text(entry.feed.displayTitle)
-                    .font(.system(size: 13.5, weight: .bold))
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(accentColor)
 
                 Spacer()
@@ -82,18 +82,24 @@ struct HNFeedWidgetView: View {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(accentColor)
+                        .frame(width: 36, height: 24)
+                        .background(
+                            Capsule()
+                                .fill(accentColor.opacity(0.14))
+                        )
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.bottom, family == .systemMedium ? 6 : 8)
+            .padding(.bottom, 4)
 
-            // Individual clickable stories
+            // Individual clickable stories distributed evenly to fill the widget with zero dead bottom gap
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(stories.enumerated()), id: \.element.id) { index, story in
                     Link(destination: story.deepLinkURL) {
-                        VStack(alignment: .leading, spacing: 2.5) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(story.title)
-                                .font(.system(size: family == .systemMedium ? 13 : 13.5, weight: .semibold))
+                                .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
@@ -119,8 +125,8 @@ struct HNFeedWidgetView: View {
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, family == .systemMedium ? 4 : 6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .padding(.vertical, 1.5)
                     }
 
                     if index < stories.count - 1 {
@@ -129,8 +135,7 @@ struct HNFeedWidgetView: View {
                     }
                 }
             }
-
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .containerBackground(.fill.tertiary, for: .widget)

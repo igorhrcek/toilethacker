@@ -66,6 +66,7 @@ public struct ThreadView: View {
                         commentList(proxy: proxy)
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if env.settings.showJumpToNextRoot, !viewModel.visibleRows.isEmpty {
                     FloatingJumpBar(

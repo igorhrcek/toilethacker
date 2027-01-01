@@ -137,6 +137,13 @@ struct WidgetStory: Identifiable, Codable, Sendable {
             score: 175,
             comments: 63
         ),
+        WidgetStory(
+            id: 6,
+            title: "Why simple data structures beat clever abstractions in practice",
+            domain: "acm.org",
+            score: 152,
+            comments: 49
+        ),
     ]
 }
 
