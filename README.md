@@ -54,7 +54,7 @@
 <table>
   <tr>
     <td align="center">
-      <img src="docs/screenshots/settings.png" width="250" alt="Clean five-group Settings overview with iCloud Sync" /><br />
+      <img src="docs/screenshots/settings-overview.png" width="250" alt="Clean five-group Settings overview with iCloud Sync" /><br />
       <sub><b>Uncluttered Settings</b></sub>
     </td>
     <td align="center">
@@ -62,7 +62,7 @@
       <sub><b>9 Custom App Icons</b></sub>
     </td>
     <td align="center">
-      <img src="docs/screenshots/appearance.png" width="250" alt="Appearance customization with Live Preview, Story Style, surfaces, and accent colors" /><br />
+      <img src="docs/screenshots/appearance-preview.png" width="250" alt="Appearance customization with Live Preview, Story Style, surfaces, and accent colors" /><br />
       <sub><b>Live Appearance Preview</b></sub>
     </td>
   </tr>

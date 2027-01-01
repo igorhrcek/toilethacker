@@ -255,7 +255,7 @@ final class ToiletHackerUITests: XCTestCase {
         let appIconRow = app.staticTexts["App Icon"]
         XCTAssertTrue(appIconRow.waitForExistence(timeout: 5))
         sleep(1)
-        captureScreenshot(app: app, named: "settings")
+        captureScreenshot(app: app, named: "settings-overview")
 
         // 8. Redesigned full-width App Icon picker (9 Light/Dark/Tinted icons)
         appIconRow.tap()
@@ -274,7 +274,7 @@ final class ToiletHackerUITests: XCTestCase {
         XCTAssertTrue(appearanceRow.waitForExistence(timeout: 5))
         appearanceRow.tap()
         sleep(1)
-        captureScreenshot(app: app, named: "appearance")
+        captureScreenshot(app: app, named: "appearance-preview")
     }
 
     @MainActor
