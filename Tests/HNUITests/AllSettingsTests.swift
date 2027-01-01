@@ -245,6 +245,7 @@ struct AllSettingsTests {
         let all = AppSettings.AppIconChoice.allCases
         #expect(all.count == 9)
         #expect(AppSettings.AppIconChoice.codeRoll.alternateIconName == nil)
+        #expect(AppSettings.AppIconChoice.codeRoll.settableAlternateIconName == "AppIconCodeRoll")
         #expect(AppSettings.AppIconChoice.darkRoll.alternateIconName == "AppIconDarkRoll")
         #expect(AppSettings.AppIconChoice.stallHacker.alternateIconName == "AppIconStallHacker")
         #expect(AppSettings.AppIconChoice.porcelainThrone.alternateIconName == "AppIconPorcelainThrone")
@@ -253,6 +254,16 @@ struct AllSettingsTests {
         #expect(AppSettings.AppIconChoice.tileTerminal.alternateIconName == "AppIconTileTerminal")
         #expect(AppSettings.AppIconChoice.occupiedStall.alternateIconName == "AppIconOccupiedStall")
         #expect(AppSettings.AppIconChoice.classicY.alternateIconName == "AppIconClassicY")
+
+        #expect(AppSettings.AppIconChoice.from(systemAlternateIconName: nil) == .codeRoll)
+        #expect(AppSettings.AppIconChoice.from(systemAlternateIconName: "AppIconCodeRoll") == .codeRoll)
+        #expect(AppSettings.AppIconChoice.from(systemAlternateIconName: "AppIconDarkRoll") == .darkRoll)
+        for choice in all {
+            #expect(
+                AppSettings.AppIconChoice.from(systemAlternateIconName: choice.settableAlternateIconName)
+                    == choice
+            )
+        }
     }
 
     @Test func everySettingPersistsThroughSQLiteRoundTrip() async throws {

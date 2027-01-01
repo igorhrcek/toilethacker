@@ -86,18 +86,27 @@ public enum PlatformWindowTint {
 public enum PlatformAppIcon {
     public static var currentIcon: AppSettings.AppIconChoice {
         #if os(iOS)
-            let name = UIApplication.shared.alternateIconName
-            return AppSettings.AppIconChoice.allCases.first { $0.alternateIconName == name } ?? .codeRoll
+            AppSettings.AppIconChoice.from(
+                systemAlternateIconName: UIApplication.shared.alternateIconName
+            )
         #else
-            return .codeRoll
+            .codeRoll
         #endif
     }
 
     public static func apply(_ choice: AppSettings.AppIconChoice) async throws {
         #if os(iOS)
             guard UIApplication.shared.supportsAlternateIcons,
-                  UIApplication.shared.alternateIconName != choice.alternateIconName else { return }
-            try await UIApplication.shared.setAlternateIconName(choice.alternateIconName)
+                  currentIcon != choice else { return }
+            if choice == .codeRoll {
+                do {
+                    try await UIApplication.shared.setAlternateIconName(choice.settableAlternateIconName)
+                } catch {
+                    try await UIApplication.shared.setAlternateIconName(nil)
+                }
+            } else {
+                try await UIApplication.shared.setAlternateIconName(choice.settableAlternateIconName)
+            }
         #endif
     }
 }

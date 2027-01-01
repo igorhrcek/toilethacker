@@ -48,6 +48,20 @@ public struct AppSettings: Codable, Sendable, Equatable {
             }
         }
 
+        /// Concrete `CFBundleAlternateIcons` entry name for every icon (including the default `Code Roll`),
+        /// avoiding iOS `setAlternateIconName(nil)` primary-icon reset glitches.
+        public var settableAlternateIconName: String {
+            alternateIconName ?? "AppIconCodeRoll"
+        }
+
+        public static func from(systemAlternateIconName name: String?) -> AppIconChoice {
+            guard let name else { return .codeRoll }
+            if name == Self.codeRoll.settableAlternateIconName {
+                return .codeRoll
+            }
+            return allCases.first { $0.alternateIconName == name } ?? .codeRoll
+        }
+
         public var previewAssetName: String {
             switch self {
             case .codeRoll: "IconPreviewCodeRoll"

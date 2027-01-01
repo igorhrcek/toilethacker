@@ -139,6 +139,7 @@ public struct SettingsView: View {
 private struct AppearanceSettingsView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.colorScheme) private var systemColorScheme
+    @State private var isSwitchingAppIcon = false
 
     private var palette: ThemePalette {
         ThemePalette.resolve(settings: env.settings, systemColorScheme: systemColorScheme)
@@ -271,7 +272,9 @@ private struct AppearanceSettingsView: View {
                     ForEach(AppSettings.AppIconChoice.allCases) { choice in
                         let selected = env.settings.appIcon == choice
                         Button {
+                            guard !isSwitchingAppIcon else { return }
                             PlatformHaptics.selection(enabled: env.settings.hapticsEnabled)
+                            isSwitchingAppIcon = true
                             env.settings.appIcon = choice
                             Task {
                                 do {
@@ -283,6 +286,8 @@ private struct AppearanceSettingsView: View {
                                         style: .error
                                     )
                                 }
+                                env.settings.appIcon = PlatformAppIcon.currentIcon
+                                isSwitchingAppIcon = false
                             }
                         } label: {
                             VStack(spacing: 7) {
