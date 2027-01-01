@@ -621,7 +621,14 @@ private struct ReadingSettingsView: View {
                 }
 
                 Toggle("Open YouTube in App", isOn: $env.settings.openYouTubeExternally)
+                Toggle("Open HN Links in App", isOn: $env.settings.openHNLinksInApp)
                 Toggle("Clean Tracking Parameters", isOn: $env.settings.stripTrackingParameters)
+
+                NavigationLink {
+                    SafariExtensionGuideView()
+                } label: {
+                    LabeledContent("Safari Link Takeover", value: "news.ycombinator.com")
+                }
             }
 
             Section {
@@ -653,6 +660,122 @@ private struct ReadingSettingsView: View {
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+}
+
+private struct SafariExtensionGuideView: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.colorScheme) private var systemColorScheme
+
+    private var palette: ThemePalette {
+        ThemePalette.resolve(settings: env.settings, systemColorScheme: systemColorScheme)
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                stepRow(
+                    number: "1",
+                    title: "Open Safari Extensions",
+                    detail: "Go to iOS Settings -> Apps -> Safari -> Extensions -> Toilet Hacker."
+                )
+                stepRow(
+                    number: "2",
+                    title: "Enable Extension",
+                    detail: "Turn on Allow Extension, then allow news.ycombinator.com."
+                )
+                stepRow(
+                    number: "3",
+                    title: "Pick Your Mode in Safari",
+                    detail: "Tap the extension button in Safari's address bar anytime to switch between Auto, Banner, or Off."
+                )
+            } header: {
+                Text("How to Enable")
+            }
+
+            Section {
+                modeRow(
+                    icon: "bolt.fill",
+                    title: "Auto",
+                    detail: "Immediately opens news.ycombinator.com links in Toilet Hacker, with automatic back-button loop protection."
+                )
+                modeRow(
+                    icon: "rectangle.bottomthird.inset.filled",
+                    title: "Banner",
+                    detail: "Stays in Safari and shows a quiet floating 'Open in Toilet Hacker' pill when you want it."
+                )
+                modeRow(
+                    icon: "hand.raised.fill",
+                    title: "Off",
+                    detail: "Pauses link takeover completely without leaving Safari."
+                )
+            } header: {
+                Text("Configurable Modes")
+            } footer: {
+                Text(
+                    "You can also toggle Stories & Comments, User Profiles, and Feeds independently inside Safari's extension menu."
+                )
+            }
+
+            Section {
+                #if os(iOS)
+                    if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                        Button {
+                            PlatformURLOpener.openExternally(settingsURL)
+                        } label: {
+                            Label("Open iOS Settings", systemImage: "gear")
+                        }
+                    }
+                #endif
+
+                if let hnURL = URL(string: "https://news.ycombinator.com") {
+                    Button {
+                        PlatformURLOpener.openExternally(hnURL)
+                    } label: {
+                        Label("Test news.ycombinator.com in Safari", systemImage: "safari")
+                    }
+                }
+            }
+        }
+        .navigationTitle("Safari Link Takeover")
+        #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+
+    private func stepRow(number: String, title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(number)
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(palette.accent))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 15, weight: .semibold))
+                Text(detail)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func modeRow(icon: String, title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(palette.accent)
+                .frame(width: 24, height: 24)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 15, weight: .semibold))
+                Text(detail)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
     }
 }
 

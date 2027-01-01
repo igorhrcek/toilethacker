@@ -667,8 +667,15 @@ public struct ThreadView: View {
     }
 
     private func handleLinkTap(_ url: URL) {
-        if let hnID = HNURLUtilities.extractItemID(from: url) {
-            env.deepLinkedStoryID = hnID
+        if env.settings.openHNLinksInApp, let target = HNURLUtilities.parseDeepLink(from: url) {
+            switch target {
+            case let .item(hnID):
+                env.deepLinkedStoryID = hnID
+            case let .user(username):
+                env.presentedUsername = username
+            case let .feed(feed):
+                env.deepLinkedFeed = feed
+            }
         } else {
             env.openArticleURL(url)
         }

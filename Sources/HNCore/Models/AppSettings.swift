@@ -369,6 +369,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var linkOpenMode: LinkOpenMode = .inAppSafari
     public var collapseBrowserBarOnScroll: Bool = true
     public var openYouTubeExternally: Bool = true
+    public var openHNLinksInApp: Bool = true
     public var rowTapBehavior: RowTapBehavior = .openArticle
     public var cleanStoryPrefixes: Bool = false
     public var trackVisitedStories: Bool = true
@@ -444,6 +445,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         collapseBrowserBarOnScroll = try c
             .decodeIfPresent(Bool.self, forKey: .collapseBrowserBarOnScroll) ?? true
         openYouTubeExternally = try c.decodeIfPresent(Bool.self, forKey: .openYouTubeExternally) ?? true
+        openHNLinksInApp = try c.decodeIfPresent(Bool.self, forKey: .openHNLinksInApp) ?? true
         rowTapBehavior = try c.decodeIfPresent(RowTapBehavior.self, forKey: .rowTapBehavior) ?? .openArticle
         cleanStoryPrefixes = try c.decodeIfPresent(Bool.self, forKey: .cleanStoryPrefixes) ?? false
         trackVisitedStories = try c.decodeIfPresent(Bool.self, forKey: .trackVisitedStories) ?? true

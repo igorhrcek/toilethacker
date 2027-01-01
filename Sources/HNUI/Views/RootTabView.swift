@@ -71,6 +71,11 @@ public struct RootTabView: View {
         .onChange(of: env.settings.customAccentHex) { _, _ in
             PlatformWindowTint.apply(palette.accent)
         }
+        .onChange(of: env.deepLinkedFeed) { _, feed in
+            if feed != nil {
+                selectedTab = 0
+            }
+        }
         .sheet(item: $env.presentedURL) { item in
             InAppBrowserView(
                 url: item.url,

@@ -15,8 +15,8 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    MARKETING_VERSION: "1.0.11"
-    CURRENT_PROJECT_VERSION: "12"
+    MARKETING_VERSION: "1.0.12"
+    CURRENT_PROJECT_VERSION: "13"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
 targets:
@@ -44,6 +44,8 @@ targets:
         product: HNUI
       - target: ToiletHackerWidgets
         embed: true
+      - target: ToiletHackerSafariExtension
+        embed: true
       - sdk: SafariServices.framework
       - sdk: Security.framework
       - sdk: WidgetKit.framework
@@ -69,6 +71,27 @@ targets:
       - sdk: SwiftUI.framework
       - sdk: AppIntents.framework
 
+  ToiletHackerSafariExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: SafariExtension/SafariWebExtensionHandler.swift
+      - path: SafariExtension/Resources
+        type: group
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.toilethacker.ios.safari
+        PRODUCT_NAME: ToiletHackerSafariExtension
+        INFOPLIST_FILE: SafariExtension/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+    dependencies:
+      - sdk: SafariServices.framework
+
   ToiletHackerUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -89,6 +112,7 @@ schemes:
       targets:
         ToiletHacker: all
         ToiletHackerWidgets: all
+        ToiletHackerSafariExtension: all
         ToiletHackerUITests: [test]
     run:
       config: Debug

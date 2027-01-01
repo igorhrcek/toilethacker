@@ -278,6 +278,7 @@ struct AllSettingsTests {
         s.linkOpenMode = .inAppReader
         s.collapseBrowserBarOnScroll = false
         s.openYouTubeExternally = false
+        s.openHNLinksInApp = false
         s.rowTapBehavior = .openComments
         s.cleanStoryPrefixes = true
         s.trackVisitedStories = false
@@ -311,7 +312,7 @@ struct AllSettingsTests {
         #expect(all.filter { !$0.requiresOwnAccount }.count == 4)
     }
 
-    @Test func widgetDeepLinkOpensExactStoryInApp() throws {
+    @Test func widgetAndSafariDeepLinksRouteItemsUsersAndFeeds() throws {
         let store = try SQLiteStore(path: ":memory:")
         let repo = HNRepository(
             http: SettingsTestHTTP { _ in HTTPResponse(statusCode: 200) },
@@ -319,8 +320,41 @@ struct AllSettingsTests {
             store: store
         )
         let env = AppEnvironment(repository: repo)
-        let widgetURL = try #require(URL(string: "toilethacker://item/51147543"))
-        env.handleIncomingURL(widgetURL)
+
+        // Custom scheme item link (widget & Safari extension)
+        try env.handleIncomingURL(#require(URL(string: "toilethacker://item/51147543")))
         #expect(env.deepLinkedStoryID == 51_147_543)
+
+        // Custom scheme user profile link
+        try env.handleIncomingURL(#require(URL(string: "toilethacker://user/pg")))
+        #expect(env.presentedUsername == "pg")
+
+        // Custom scheme feed link
+        try env.handleIncomingURL(#require(URL(string: "toilethacker://feed/ask")))
+        #expect(env.deepLinkedFeed == .ask)
+
+        // Raw news.ycombinator.com URLs
+        #expect(
+            try HNURLUtilities
+                .parseDeepLink(from: #require(URL(string: "https://news.ycombinator.com/item?id=123")))
+                == .item(123)
+        )
+        #expect(
+            try HNURLUtilities
+                .parseDeepLink(from: #require(URL(string: "https://news.ycombinator.com/user?id=dang")))
+                == .user("dang")
+        )
+        #expect(
+            try HNURLUtilities
+                .parseDeepLink(from: #require(URL(string: "https://news.ycombinator.com/newest")))
+                == .feed(.new)
+        )
+        #expect(
+            try HNURLUtilities.parseDeepLink(
+                from: #require(
+                    URL(string: "toilethacker://open?url=https%3A%2F%2Fnews.ycombinator.com%2Fshow")
+                )
+            ) == .feed(.show)
+        )
     }
 }

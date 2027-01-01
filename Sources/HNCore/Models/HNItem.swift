@@ -173,20 +173,88 @@ public enum HNURLUtilities {
         }
     }
 
+    /// Parsed deep-link destination from either `toilethacker://` or `https://news.ycombinator.com/...`.
+    public enum HNDeepLink: Equatable, Sendable {
+        case item(Int)
+        case user(String)
+        case feed(HNFeed)
+    }
+
+    /// Parses any `toilethacker://` or `https://news.ycombinator.com/...` URL into an in-app destination.
+    public static func parseDeepLink(from url: URL) -> HNDeepLink? {
+        if url.scheme?.lowercased() == "toilethacker" {
+            let host = url.host?.lowercased() ?? ""
+            let firstPath = url.pathComponents.dropFirst().first
+            switch host {
+            case "item":
+                if let firstPath, let id = Int(firstPath) {
+                    return .item(id)
+                }
+            case "user":
+                if let firstPath, !firstPath.isEmpty {
+                    return .user(firstPath)
+                }
+            case "feed":
+                if let firstPath, let feed = HNFeed(rawValue: firstPath.lowercased()) {
+                    return .feed(feed)
+                }
+            case "open":
+                let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+                if let rawTarget = components?.queryItems?.first(where: { $0.name == "url" })?.value,
+                   let targetURL = URL(string: rawTarget)
+                {
+                    return parseHNWebURL(targetURL)
+                }
+            default:
+                break
+            }
+            return nil
+        }
+
+        return parseHNWebURL(url)
+    }
+
+    private static func parseHNWebURL(_ url: URL) -> HNDeepLink? {
+        guard let host = url.host?.lowercased(),
+              host == "news.ycombinator.com" || host.hasSuffix(".ycombinator.com")
+        else {
+            return nil
+        }
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        let path = url.path.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+
+        if path == "item" || path.isEmpty,
+           let idString = components?.queryItems?.first(where: { $0.name == "id" })?.value,
+           let id = Int(idString)
+        {
+            return .item(id)
+        }
+
+        if path == "user",
+           let username = components?.queryItems?.first(where: { $0.name == "id" })?.value,
+           !username.isEmpty
+        {
+            return .user(username)
+        }
+
+        switch path {
+        case "", "news", "front": return .feed(.top)
+        case "best": return .feed(.best)
+        case "newest": return .feed(.new)
+        case "ask": return .feed(.ask)
+        case "show": return .feed(.show)
+        case "jobs": return .feed(.jobs)
+        case "active": return .feed(.active)
+        case "classic": return .feed(.classic)
+        case "pool": return .feed(.pool)
+        default: return nil
+        }
+    }
+
     /// Extracts an HN item ID from a `news.ycombinator.com/item?id=...` or `toilethacker://item/...` URL.
     public static func extractItemID(from url: URL) -> Int? {
-        if url.scheme == "toilethacker", url.host == "item", let first = url.pathComponents.dropFirst().first,
-           let id = Int(first)
-        {
+        if case let .item(id) = parseDeepLink(from: url) {
             return id
-        }
-        if let host = url.host?.lowercased(), host.contains("ycombinator.com") {
-            let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            if let idString = components?.queryItems?.first(where: { $0.name == "id" })?.value,
-               let id = Int(idString)
-            {
-                return id
-            }
         }
         return nil
     }

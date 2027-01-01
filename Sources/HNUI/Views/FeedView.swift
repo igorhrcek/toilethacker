@@ -91,7 +91,17 @@ public struct FeedView: View {
                 .task {
                     guard !hasLoadedOnce else { return }
                     hasLoadedOnce = true
-                    await viewModel.loadInitial(using: env)
+                    if let pending = env.deepLinkedFeed {
+                        env.deepLinkedFeed = nil
+                        await viewModel.switchFeed(to: pending, using: env)
+                    } else {
+                        await viewModel.loadInitial(using: env)
+                    }
+                }
+                .onChange(of: env.deepLinkedFeed) { _, newFeed in
+                    guard let newFeed else { return }
+                    env.deepLinkedFeed = nil
+                    Task { await viewModel.switchFeed(to: newFeed, using: env) }
                 }
         }
     }

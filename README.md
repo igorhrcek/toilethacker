@@ -83,7 +83,8 @@ Four logical sections - **Appearance**, **Reading & Navigation**, **Focus & Filt
 - **5 Curated Surfaces** - System, Light, warm Paper, Dark, and true OLED Black, plus optional Softer Text Contrast.
 - **Any Accent Color** - 6 hand-picked palettes or a full custom color picker that themes the entire app.
 - **Typography & Spacing** - 4 typefaces (*San Francisco*, *New York*, *Rounded*, *Monospace*), adjustable headline weight, and visual `+/-` controls for text scale, row padding, line spacing, and reply indent.
-- **Site Icons** - Independent **Size** (*Hidden*, *Small*, *Large*) and **Style** (*Full Color*, *Monochrome*) options.
+- **Site Icons & App Icons** - Independent Site Icon **Size** (*Hidden*, *Small*, *Large*) and **Style** (*Full Color*, *Monochrome*) options, plus 3 selectable Home Screen app icons (*Code Roll*, *Occupied Stall*, *Classic Y*) with full Light, Dark, and iOS Tinted support.
+- **Configurable Safari Link Takeover** - Native Safari Web Extension for `news.ycombinator.com` with **Auto**, **Banner**, and **Off** modes, back-button loop protection, and per-type toggles (Stories & Comments, User Profiles, Feeds) right inside Safari.
 - **Focus & Filters** - Word-boundary-safe **Block AI Posts** filter (zero false positives), Hide Visited Stories, mindful pagination (disable infinite scroll), muted keywords/domains/users, and 1-tap `archive.today` / Wayback Machine snapshots.
 - **12 Feeds & Power Search** - Top, Best, New, Ask, Show, Jobs, Active, Classic, Second Chance Pool, Yesterday, 100+ Points, and 300+ Points, plus Algolia search with `by:`, `points>`, `@date`, and `#comment` filters.
 

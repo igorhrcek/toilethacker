@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toilet Hacker</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <img src="icon-96.png" class="app-icon" alt="Toilet Hacker" />
+      <div>
+        <h1>Toilet Hacker</h1>
+        <p class="subtitle">news.ycombinator.com links</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="label">Behavior</div>
+      <div class="segmented" role="radiogroup" aria-label="Redirect mode">
+        <button type="button" class="seg-btn" data-mode="redirect">Auto</button>
+        <button type="button" class="seg-btn" data-mode="banner">Banner</button>
+        <button type="button" class="seg-btn" data-mode="off">Off</button>
+      </div>
+      <p class="hint" id="mode-hint">Automatically opens Hacker News links in Toilet Hacker.</p>
+    </section>
+
+    <section class="card" id="types-card">
+      <div class="label">Link Types</div>
+      <label class="toggle-row">
+        <span>Stories &amp; Comments</span>
+        <input type="checkbox" id="toggle-items" />
+      </label>
+      <label class="toggle-row">
+        <span>User Profiles</span>
+        <input type="checkbox" id="toggle-users" />
+      </label>
+      <label class="toggle-row">
+        <span>Feeds (Top, New, Ask, Show)</span>
+        <input type="checkbox" id="toggle-feeds" />
+      </label>
+    </section>
+
+    <button type="button" id="open-now-btn" class="primary-btn" hidden>
+      Open Page in Toilet Hacker
+    </button>
+    <p class="footer-note" id="site-note" hidden>
+      Navigate to news.ycombinator.com to open a page directly.
+    </p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

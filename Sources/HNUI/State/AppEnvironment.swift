@@ -73,6 +73,7 @@ public final class AppEnvironment {
     public var authInitialMode: AuthSheetMode = .signIn
     public var presentedUsername: String?
     public var deepLinkedStoryID: Int?
+    public var deepLinkedFeed: HNFeed?
     public var toast: ToastMessage?
 
     private var toastDismissTask: Task<Void, Never>?
@@ -166,10 +167,16 @@ public final class AppEnvironment {
         }
     }
 
-    /// Handles `https://news.ycombinator.com/item?id=...` and `toilethacker://item/...` links.
+    /// Handles `toilethacker://` and `https://news.ycombinator.com/...` deep links (items, users, and feeds).
     public func handleIncomingURL(_ url: URL) {
-        if let itemID = HNURLUtilities.extractItemID(from: url) {
+        guard let target = HNURLUtilities.parseDeepLink(from: url) else { return }
+        switch target {
+        case let .item(itemID):
             deepLinkedStoryID = itemID
+        case let .user(username):
+            presentedUsername = username
+        case let .feed(feed):
+            deepLinkedFeed = feed
         }
     }
 

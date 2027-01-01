@@ -8,23 +8,41 @@
 
 /* Begin PBXBuildFile section */
 		054D7C9919647109D8A4DFD8 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CC5076D3BF00BE389A2E10B4 /* AppIntents.framework */; };
+		0EC482A6B7785FBD6244E2C6 /* popup.css in Resources */ = {isa = PBXBuildFile; fileRef = 73D4760B06EAE026032DCC65 /* popup.css */; };
 		1AA9F611AFD98BE812A24CF9 /* HNCore in Frameworks */ = {isa = PBXBuildFile; productRef = 825CDD4B75C16366656F9A5D /* HNCore */; };
+		2264F83CE63C34F990FC7F48 /* popup.html in Resources */ = {isa = PBXBuildFile; fileRef = 3B32D351CCA64C95EC2B80B4 /* popup.html */; };
+		3CE48B9558E3FCAF4D408DAF /* icon-96.png in Resources */ = {isa = PBXBuildFile; fileRef = 7222708E8F8D7AC207D894B1 /* icon-96.png */; };
+		3D0CB72C125BFEC84DA40F2D /* icon-48.png in Resources */ = {isa = PBXBuildFile; fileRef = 223A527C1B9BD4034857567A /* icon-48.png */; };
+		3FF45BB1C4F286AEDDAAAFA3 /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 12539BE167C5800C0E0BA77E /* manifest.json */; };
 		408B2A756FD309E2AA19C73B /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = C1FCCC87808BDEB237549533 /* libsqlite3.tbd */; };
 		48E920D4BB731CFA02F69B20 /* SafariServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4ACA21C93A47C8E5C9742686 /* SafariServices.framework */; };
 		514A41E3DCEE3795B44D9148 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3F355719281D14B6452788AF /* Assets.xcassets */; };
 		52049543A59273716E47723A /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 48DB30C9F1E7E82F80B9A5B9 /* WidgetKit.framework */; };
+		58A8000FCBF404E5B7777975 /* popup.js in Resources */ = {isa = PBXBuildFile; fileRef = 80EA5D79852606B562449F59 /* popup.js */; };
+		5977678E30711542CC9C370F /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2383AA41052A17B1FF417FFB /* SafariWebExtensionHandler.swift */; };
 		625F0A87DD923A9CE64084F8 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8BB77A2A5E81FAD0D887B9D3 /* Security.framework */; };
 		67D1D59E4BBACB573582E953 /* ToiletHackerWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AC61A3DA89365326FA24DF72 /* ToiletHackerWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		744A76242838F7C23E0B2509 /* ToiletHackerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFCC70AD5FB9DD59232FA71A /* ToiletHackerApp.swift */; };
 		963FADAD0A245890C56A138D /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 48DB30C9F1E7E82F80B9A5B9 /* WidgetKit.framework */; };
+		996368C9896C4541B11364CE /* content.js in Resources */ = {isa = PBXBuildFile; fileRef = 33D86157BC94914DC71F6522 /* content.js */; };
+		9DCCB31DE3182CC4C5291472 /* icon-128.png in Resources */ = {isa = PBXBuildFile; fileRef = 18CB17B9EC15E440C35268A2 /* icon-128.png */; };
+		B025D946724F9F9DF57B9028 /* ToiletHackerSafariExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 930FADAAE1C786B257F4924E /* ToiletHackerSafariExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		BBB026FBD1FFF6FF5B8F2C1B /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4B2069CCEC4B396D059017CE /* SwiftUI.framework */; };
 		CBD88AF537A3D59E73FE0E0C /* HNUI in Frameworks */ = {isa = PBXBuildFile; productRef = 1B6B4292A0B5E2827A22829F /* HNUI */; };
+		CEF74B6F56DD13D2EE5735E0 /* SafariServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4ACA21C93A47C8E5C9742686 /* SafariServices.framework */; };
 		D0D0748B343554CAF2DBA2C4 /* ToiletHackerWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F7D5E27FD949948B4DF944B /* ToiletHackerWidget.swift */; };
 		DD8AA4C933B206CC0BFA0803 /* ToiletHackerUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F91F48B62CE49B9EAD5CD4BE /* ToiletHackerUITests.swift */; };
 		E53207D91DD3F12646D6807F /* HNWidgetFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EF1B9B115A0983B1F0E46A3 /* HNWidgetFeed.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		7A8A8186B181C7FA291D99C3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6338E7502A49FADB86EA2011 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BB3D19C3B9B9FE787D3C0CC4;
+			remoteInfo = ToiletHackerSafariExtension;
+		};
 		9117858EF47D900A79F42287 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 6338E7502A49FADB86EA2011 /* Project object */;
@@ -49,6 +67,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				67D1D59E4BBACB573582E953 /* ToiletHackerWidgets.appex in Embed Foundation Extensions */,
+				B025D946724F9F9DF57B9028 /* ToiletHackerSafariExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -57,15 +76,25 @@
 
 /* Begin PBXFileReference section */
 		0F7D5E27FD949948B4DF944B /* ToiletHackerWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToiletHackerWidget.swift; sourceTree = "<group>"; };
+		12539BE167C5800C0E0BA77E /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = manifest.json; sourceTree = "<group>"; };
+		18CB17B9EC15E440C35268A2 /* icon-128.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-128.png"; sourceTree = "<group>"; };
+		223A527C1B9BD4034857567A /* icon-48.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-48.png"; sourceTree = "<group>"; };
+		2383AA41052A17B1FF417FFB /* SafariWebExtensionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariWebExtensionHandler.swift; sourceTree = "<group>"; };
 		2574520F906FFC12147AAEA5 /* ToiletHackerUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ToiletHackerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		33D86157BC94914DC71F6522 /* content.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = content.js; sourceTree = "<group>"; };
+		3B32D351CCA64C95EC2B80B4 /* popup.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = popup.html; sourceTree = "<group>"; };
 		3F355719281D14B6452788AF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		48DB30C9F1E7E82F80B9A5B9 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		4ACA21C93A47C8E5C9742686 /* SafariServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SafariServices.framework; path = System/Library/Frameworks/SafariServices.framework; sourceTree = SDKROOT; };
 		4B2069CCEC4B396D059017CE /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		4EF1B9B115A0983B1F0E46A3 /* HNWidgetFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HNWidgetFeed.swift; sourceTree = "<group>"; };
 		5C685688A2236107C39F3A33 /* toilet-hacker */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "toilet-hacker"; path = .; sourceTree = SOURCE_ROOT; };
+		7222708E8F8D7AC207D894B1 /* icon-96.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-96.png"; sourceTree = "<group>"; };
+		73D4760B06EAE026032DCC65 /* popup.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = popup.css; sourceTree = "<group>"; };
+		80EA5D79852606B562449F59 /* popup.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = popup.js; sourceTree = "<group>"; };
 		8BB77A2A5E81FAD0D887B9D3 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		91C3E581E62F4E90F4C65942 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		930FADAAE1C786B257F4924E /* ToiletHackerSafariExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ToiletHackerSafariExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AC61A3DA89365326FA24DF72 /* ToiletHackerWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ToiletHackerWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B3AC7F0AE9A3C98935BC6A41 /* ToiletHacker.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ToiletHacker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C1FCCC87808BDEB237549533 /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
@@ -99,6 +128,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		516E920A02EFCF1EC12A90DC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CEF74B6F56DD13D2EE5735E0 /* SafariServices.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -122,6 +159,30 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		2DFC6228D5428CD3138A40A3 /* SafariExtension */ = {
+			isa = PBXGroup;
+			children = (
+				2383AA41052A17B1FF417FFB /* SafariWebExtensionHandler.swift */,
+				652D2AECBAEA7E06E46749B9 /* Resources */,
+			);
+			path = SafariExtension;
+			sourceTree = "<group>";
+		};
+		652D2AECBAEA7E06E46749B9 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				33D86157BC94914DC71F6522 /* content.js */,
+				223A527C1B9BD4034857567A /* icon-48.png */,
+				7222708E8F8D7AC207D894B1 /* icon-96.png */,
+				18CB17B9EC15E440C35268A2 /* icon-128.png */,
+				12539BE167C5800C0E0BA77E /* manifest.json */,
+				73D4760B06EAE026032DCC65 /* popup.css */,
+				3B32D351CCA64C95EC2B80B4 /* popup.html */,
+				80EA5D79852606B562449F59 /* popup.js */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		8DD1275858108E3426845DCC /* AppUITests */ = {
 			isa = PBXGroup;
 			children = (
@@ -136,6 +197,7 @@
 				22946FA2E64405C7BF505A57 /* App */,
 				8DD1275858108E3426845DCC /* AppUITests */,
 				FCE50AA4AC5E72337E68A69F /* Packages */,
+				2DFC6228D5428CD3138A40A3 /* SafariExtension */,
 				1846062E4E6E327A12CD9AFD /* Widgets */,
 				DB6245C8C335109E3983EA09 /* Frameworks */,
 				D86CA8A2AF44A760783A86FB /* Products */,
@@ -146,6 +208,7 @@
 			isa = PBXGroup;
 			children = (
 				B3AC7F0AE9A3C98935BC6A41 /* ToiletHacker.app */,
+				930FADAAE1C786B257F4924E /* ToiletHackerSafariExtension.appex */,
 				2574520F906FFC12147AAEA5 /* ToiletHackerUITests.xctest */,
 				AC61A3DA89365326FA24DF72 /* ToiletHackerWidgets.appex */,
 			);
@@ -212,6 +275,25 @@
 			productReference = AC61A3DA89365326FA24DF72 /* ToiletHackerWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		BB3D19C3B9B9FE787D3C0CC4 /* ToiletHackerSafariExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0D08521E560163AA12D1216 /* Build configuration list for PBXNativeTarget "ToiletHackerSafariExtension" */;
+			buildPhases = (
+				F3E01F7369CA8A4772AE46CC /* Sources */,
+				0176F8E55BB69090C81B627D /* Resources */,
+				516E920A02EFCF1EC12A90DC /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ToiletHackerSafariExtension;
+			packageProductDependencies = (
+			);
+			productName = ToiletHackerSafariExtension;
+			productReference = 930FADAAE1C786B257F4924E /* ToiletHackerSafariExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		FF8E392D54902A643C90E3F4 /* ToiletHacker */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A128531308DFDF8F1DE60386 /* Build configuration list for PBXNativeTarget "ToiletHacker" */;
@@ -225,6 +307,7 @@
 			);
 			dependencies = (
 				BC2147C6711049FF5E7B6E70 /* PBXTargetDependency */,
+				A43D46DB5A9455EB4AD18A80 /* PBXTargetDependency */,
 			);
 			name = ToiletHacker;
 			packageProductDependencies = (
@@ -267,6 +350,7 @@
 			projectRoot = "";
 			targets = (
 				FF8E392D54902A643C90E3F4 /* ToiletHacker */,
+				BB3D19C3B9B9FE787D3C0CC4 /* ToiletHackerSafariExtension */,
 				7F2A8BB9492167D260C77947 /* ToiletHackerUITests */,
 				89DEDE0D4F0190A76CF54FA6 /* ToiletHackerWidgets */,
 			);
@@ -274,6 +358,21 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		0176F8E55BB69090C81B627D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				996368C9896C4541B11364CE /* content.js in Resources */,
+				9DCCB31DE3182CC4C5291472 /* icon-128.png in Resources */,
+				3D0CB72C125BFEC84DA40F2D /* icon-48.png in Resources */,
+				3CE48B9558E3FCAF4D408DAF /* icon-96.png in Resources */,
+				3FF45BB1C4F286AEDDAAAFA3 /* manifest.json in Resources */,
+				0EC482A6B7785FBD6244E2C6 /* popup.css in Resources */,
+				2264F83CE63C34F990FC7F48 /* popup.html in Resources */,
+				58A8000FCBF404E5B7777975 /* popup.js in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		663DAE7EF5DED72A9AE83AB6 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -310,6 +409,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F3E01F7369CA8A4772AE46CC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5977678E30711542CC9C370F /* SafariWebExtensionHandler.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -317,6 +424,11 @@
 			isa = PBXTargetDependency;
 			target = FF8E392D54902A643C90E3F4 /* ToiletHacker */;
 			targetProxy = C1A1AD031CA1237D1BF20D93 /* PBXContainerItemProxy */;
+		};
+		A43D46DB5A9455EB4AD18A80 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BB3D19C3B9B9FE787D3C0CC4 /* ToiletHackerSafariExtension */;
+			targetProxy = 7A8A8186B181C7FA291D99C3 /* PBXContainerItemProxy */;
 		};
 		BC2147C6711049FF5E7B6E70 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -402,6 +514,26 @@
 			};
 			name = Debug;
 		};
+		87EC28EC30821D0ED7FD0414 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SafariExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.toilethacker.ios.safari;
+				PRODUCT_NAME = ToiletHackerSafariExtension;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		9C1D910F4D1612E4A61F6E15 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -458,7 +590,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -472,7 +604,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0.11;
+				MARKETING_VERSION = 1.0.12;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -518,7 +650,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -538,7 +670,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0.11;
+				MARKETING_VERSION = 1.0.12;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -572,6 +704,26 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
+		};
+		F7337F9A93D93FB0425CCE09 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SafariExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.toilethacker.ios.safari;
+				PRODUCT_NAME = ToiletHackerSafariExtension;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
@@ -608,6 +760,15 @@
 			buildConfigurations = (
 				E5AF90D0E958C065D8F9BC9E /* Debug */,
 				9C1D910F4D1612E4A61F6E15 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B0D08521E560163AA12D1216 /* Build configuration list for PBXNativeTarget "ToiletHackerSafariExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				87EC28EC30821D0ED7FD0414 /* Debug */,
+				F7337F9A93D93FB0425CCE09 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

@@ -69,7 +69,7 @@ icons:
 
 # Format Swift source files
 format:
-    swiftformat Sources Tests App AppUITests Widgets
+    swiftformat Sources Tests App AppUITests Widgets SafariExtension
 
 # Lint Swift source files
 lint:
