@@ -44,22 +44,39 @@ public struct FlatCommentRow: Identifiable, Sendable, Equatable {
     }
 }
 
+/// A visible element in the flattened discussion list: either a comment row or an inline
+/// Apollo-style "N more replies" expander when deeper levels are hidden by default.
+public enum ThreadDisplayRow: Identifiable, Sendable, Equatable {
+    case comment(FlatCommentRow)
+    case loadMoreReplies(parentID: Int, depth: Int, hiddenCount: Int)
+
+    public var id: String {
+        switch self {
+        case let .comment(row): "c-\(row.id)"
+        case let .loadMoreReplies(parentID, _, _): "more-\(parentID)"
+        }
+    }
+}
+
 /// High-performance comment tree engine supporting:
 /// - Single-pass tree flattening & off-main-thread HTML parsing
-/// - Instant subtree collapse/expand
+/// - Instant subtree collapse/expand & configurable default reply depth gating
 /// - Next/Previous root comment navigation
 /// - Ancestor chain lookup ("Peek Parent / Root")
 /// - In-thread search with match navigation
 public struct CommentTreeEngine: Sendable, Equatable {
     public let allRows: [FlatCommentRow]
     public private(set) var collapsedIDs: Set<Int>
+    public private(set) var depthCollapsedParentIDs: Set<Int>
 
     private let indexByID: [Int: Int]
 
     public init(
         story: HNItem,
         previouslySeenIDs: Set<Int>? = nil,
-        collapsedIDs: Set<Int> = []
+        collapsedIDs: Set<Int> = [],
+        defaultMaxDepth: Int? = nil,
+        preservedDepthCollapsedParentIDs: Set<Int>? = nil
     ) {
         let opAuthor = story.author?.lowercased()
         var flattened: [FlatCommentRow] = []
@@ -123,6 +140,18 @@ public struct CommentTreeEngine: Sendable, Equatable {
         allRows = flattened
         self.collapsedIDs = collapsedIDs
 
+        if let preservedDepthCollapsedParentIDs {
+            depthCollapsedParentIDs = preservedDepthCollapsedParentIDs
+        } else if let defaultMaxDepth {
+            depthCollapsedParentIDs = Set(
+                flattened
+                    .filter { $0.depth == defaultMaxDepth && $0.descendantCount > 0 }
+                    .map(\.id)
+            )
+        } else {
+            depthCollapsedParentIDs = []
+        }
+
         var map: [Int: Int] = [:]
         map.reserveCapacity(flattened.count)
         for (idx, row) in flattened.enumerated() {
@@ -141,10 +170,12 @@ public struct CommentTreeEngine: Sendable, Equatable {
         allRows.reduce(0) { $0 + ($1.isNewSinceLastVisit ? 1 : 0) }
     }
 
-    /// Computes currently visible rows respecting all collapsed subtrees in O(N).
-    public var visibleRows: [FlatCommentRow] {
-        guard !collapsedIDs.isEmpty else { return allRows }
-        var result: [FlatCommentRow] = []
+    /// Computes currently visible display rows (including inline "N more replies" expanders) in O(N).
+    public var visibleDisplayRows: [ThreadDisplayRow] {
+        guard !collapsedIDs.isEmpty || !depthCollapsedParentIDs.isEmpty else {
+            return allRows.map { .comment($0) }
+        }
+        var result: [ThreadDisplayRow] = []
         result.reserveCapacity(allRows.count)
 
         var skipDepth: Int?
@@ -156,12 +187,46 @@ public struct CommentTreeEngine: Sendable, Equatable {
                     skipDepth = nil
                 }
             }
-            result.append(row)
+            result.append(.comment(row))
             if collapsedIDs.contains(row.id) {
+                skipDepth = row.depth
+            } else if depthCollapsedParentIDs.contains(row.id), row.descendantCount > 0 {
+                result.append(
+                    .loadMoreReplies(
+                        parentID: row.id,
+                        depth: row.depth + 1,
+                        hiddenCount: row.descendantCount
+                    )
+                )
                 skipDepth = row.depth
             }
         }
         return result
+    }
+
+    /// Computes currently visible comment rows respecting all collapsed & depth-gated subtrees in O(N).
+    public var visibleRows: [FlatCommentRow] {
+        guard !collapsedIDs.isEmpty || !depthCollapsedParentIDs.isEmpty else { return allRows }
+        return visibleDisplayRows.compactMap { item in
+            if case let .comment(row) = item { return row }
+            return nil
+        }
+    }
+
+    public mutating func revealHiddenReplies(under parentID: Int) {
+        depthCollapsedParentIDs.remove(parentID)
+    }
+
+    public mutating func applyDefaultDepthLimit(_ maxDepth: Int?) {
+        if let maxDepth {
+            depthCollapsedParentIDs = Set(
+                allRows
+                    .filter { $0.depth == maxDepth && $0.descendantCount > 0 }
+                    .map(\.id)
+            )
+        } else {
+            depthCollapsedParentIDs.removeAll()
+        }
     }
 
     public func isCollapsed(_ id: Int) -> Bool {
@@ -193,12 +258,14 @@ public struct CommentTreeEngine: Sendable, Equatable {
 
     public mutating func expandAll() {
         collapsedIDs.removeAll()
+        depthCollapsedParentIDs.removeAll()
     }
 
     /// Expands all ancestors of a given comment ID so it is guaranteed visible (e.g. for search jumps).
     public mutating func expandAncestors(of id: Int) {
         for ancestor in ancestors(of: id) {
             collapsedIDs.remove(ancestor.id)
+            depthCollapsedParentIDs.remove(ancestor.id)
         }
     }
 

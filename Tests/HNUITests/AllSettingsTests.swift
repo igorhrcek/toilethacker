@@ -286,6 +286,7 @@ struct AllSettingsTests {
         s.trackVisitedStories = false
         s.keepScreenAwake = true
         s.collapseBehavior = .swipeOnly
+        s.defaultCommentDepthLimit = .level2
         s.showJumpToNextRoot = false
         s.showToolbarSearchIcon = false
         s.dimFlaggedComments = false
@@ -384,6 +385,89 @@ struct AllSettingsTests {
         // Second jump targets new root comment 20, then wraps back to 11
         #expect(vm.stepNextNewComment() == 20)
         #expect(vm.stepNextNewComment() == 11)
+    }
+
+    @Test func defaultCommentDepthLimitHidesDeeperRepliesBehindLoadMoreRow() {
+        let leaf = HNItem(id: 30, kind: .comment, author: "carol", text: "Depth 2 reply", parentID: 20)
+        let mid = HNItem(
+            id: 20,
+            kind: .comment,
+            author: "bob",
+            text: "Depth 1 reply",
+            parentID: 10,
+            kids: [30],
+            children: [leaf]
+        )
+        let root = HNItem(
+            id: 10,
+            kind: .comment,
+            author: "alice",
+            text: "Depth 0 root",
+            parentID: 1,
+            kids: [20],
+            children: [mid]
+        )
+        let story = HNItem(id: 1, kind: .story, author: "pg", title: "Test", kids: [10], children: [root])
+
+        #expect(AppSettings.CommentDepthLimit.all.maxVisibleDepth == nil)
+        #expect(AppSettings.CommentDepthLimit.level1.maxVisibleDepth == 0)
+        #expect(AppSettings.CommentDepthLimit.level2.maxVisibleDepth == 1)
+
+        var engine = CommentTreeEngine(
+            story: story,
+            defaultMaxDepth: AppSettings.CommentDepthLimit.level1.maxVisibleDepth
+        )
+        #expect(engine.visibleDisplayRows.count == 2)
+        #expect(engine.visibleDisplayRows[1] == .loadMoreReplies(parentID: 10, depth: 1, hiddenCount: 2))
+        #expect(engine.visibleRows.map(\.id) == [10])
+
+        engine.revealHiddenReplies(under: 10)
+        #expect(engine.visibleRows.map(\.id) == [10, 20, 30])
+        #expect(engine.visibleDisplayRows.count == 3)
+    }
+
+    @Test func webThreadParserPreservesFlaggedCommentsAndNestedLiveReplies() {
+        let sampleHTML = """
+        <tr class="athing comtr" id="51138945"><td><table><tr>
+        <td class="ind" indent="0"></td>
+        <td><span class="comhead"><a href="user?id=foohis">foohis</a>
+        <span class="age" title="2026-12-31T21:21:08">23 hours ago</span></span>
+        <div class="comment noshow">[flagged]<div class="reply"></div></div></td>
+        </tr></table></td></tr>
+        <tr class="athing comtr noshow" id="51138992"><td><table><tr>
+        <td class="ind" indent="1"></td>
+        <td><span class="comhead"><a href="user?id=fn-mote">fn-mote</a>
+        <span class="age" title="2026-12-31T21:25:46">22 hours ago</span></span>
+        <div class="comment"><div class="commtext c00">Is this /s? Seems like a bad joke.</div><div class="reply"></div></div></td>
+        </tr></table></td></tr>
+        """
+
+        let result = HNPageParser.parseWebThreadComments(fromHTML: sampleHTML, storyID: 51_136_885)
+        #expect(result.hasMorePages == false)
+        #expect(result.comments.count == 1)
+        let flagged = result.comments[0]
+        #expect(flagged.id == 51_138_945)
+        #expect(flagged.author == "foohis")
+        #expect(flagged.isDead == true)
+        #expect(flagged.text == "[flagged]")
+        #expect(flagged.children.count == 1)
+
+        let reply = flagged.children[0]
+        #expect(reply.id == 51_138_992)
+        #expect(reply.author == "fn-mote")
+        #expect(reply.isDead == false)
+        #expect(reply.text == "Is this /s? Seems like a bad joke.")
+
+        // Ensure CommentTreeEngine retains the flagged parent AND its nested live reply
+        let story = HNItem(
+            id: 51_136_885,
+            kind: .story,
+            author: "op",
+            title: "Test",
+            children: result.comments
+        )
+        let engine = CommentTreeEngine(story: story)
+        #expect(engine.allRows.map(\.id) == [51_138_945, 51_138_992])
     }
 
     @Test func widgetAndSafariDeepLinksRouteItemsUsersAndFeeds() throws {

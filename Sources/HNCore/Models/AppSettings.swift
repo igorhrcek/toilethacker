@@ -297,6 +297,33 @@ public struct AppSettings: Codable, Sendable, Equatable {
         }
     }
 
+    public enum CommentDepthLimit: Int, CaseIterable, Codable, Sendable, Identifiable {
+        case all = 0
+        case level1 = 1
+        case level2 = 2
+        case level3 = 3
+        case level4 = 4
+        case level5 = 5
+
+        public var id: Int { rawValue }
+
+        public var title: String {
+            switch self {
+            case .all: "Show All"
+            case .level1: "Top-Level Only (1)"
+            case .level2: "2 Levels"
+            case .level3: "3 Levels"
+            case .level4: "4 Levels"
+            case .level5: "5 Levels"
+            }
+        }
+
+        /// Maximum 0-indexed comment depth expanded by default (`nil` = unlimited).
+        public var maxVisibleDepth: Int? {
+            rawValue == 0 ? nil : rawValue - 1
+        }
+    }
+
     public enum CollapseBehavior: String, CaseIterable, Codable, Sendable, Identifiable {
         case tap
         case swipeOnly
@@ -416,6 +443,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var trackVisitedStories: Bool = true
     public var keepScreenAwake: Bool = false
     public var collapseBehavior: CollapseBehavior = .tap
+    public var defaultCommentDepthLimit: CommentDepthLimit = .all
     public var showJumpToNextRoot: Bool = true
     public var showToolbarSearchIcon: Bool = true
     public var newCommentHighlightStyle: NewCommentHighlightStyle = .tinted
@@ -495,6 +523,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
         trackVisitedStories = try c.decodeIfPresent(Bool.self, forKey: .trackVisitedStories) ?? true
         keepScreenAwake = try c.decodeIfPresent(Bool.self, forKey: .keepScreenAwake) ?? false
         collapseBehavior = try c.decodeIfPresent(CollapseBehavior.self, forKey: .collapseBehavior) ?? .tap
+        defaultCommentDepthLimit = try c
+            .decodeIfPresent(CommentDepthLimit.self, forKey: .defaultCommentDepthLimit) ?? .all
         showJumpToNextRoot = try c.decodeIfPresent(Bool.self, forKey: .showJumpToNextRoot) ?? true
         showToolbarSearchIcon = try c.decodeIfPresent(Bool.self, forKey: .showToolbarSearchIcon) ?? true
         newCommentHighlightStyle = try c

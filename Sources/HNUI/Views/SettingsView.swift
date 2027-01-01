@@ -622,6 +622,12 @@ private struct ReadingSettingsView: View {
             }
 
             Section {
+                Picker("Default Reply Depth", selection: $env.settings.defaultCommentDepthLimit) {
+                    ForEach(AppSettings.CommentDepthLimit.allCases) { limit in
+                        Text(limit.title).tag(limit)
+                    }
+                }
+
                 Picker("New Comments", selection: $env.settings.newCommentHighlightStyle) {
                     ForEach(AppSettings.NewCommentHighlightStyle.allCases) { style in
                         Text(style.title).tag(style)
@@ -641,9 +647,9 @@ private struct ReadingSettingsView: View {
             } header: {
                 Text("Discussions")
             } footer: {
-                Text(
-                    "Highlight comments posted since your last visit. Tap 'N New' in a discussion header to jump between them."
-                )
+                let note = "Hide deeper replies behind an inline 'more replies' row. "
+                    + "Tap 'N New' in the header to jump between new comments."
+                Text(note)
             }
 
             Section("Links & Browser") {

@@ -11,6 +11,7 @@ public final class ThreadViewModel {
     public var story: HNItem?
     public var engine: CommentTreeEngine?
     public var visibleRows: [FlatCommentRow] = []
+    public var visibleDisplayRows: [ThreadDisplayRow] = []
 
     public var isLoading = false
     public var isRefreshing = false
@@ -55,9 +56,11 @@ public final class ThreadViewModel {
             previouslySeenIDs = await env.repository.store.loadSeenCommentIDs(for: itemID)
         }
 
+        let defaultMaxDepth = env.settings.defaultCommentDepthLimit.maxVisibleDepth
+
         // Instant paint from cache if available.
         if !forceRefresh, let cached = await env.repository.cachedThread(itemID: itemID) {
-            applyLoadedStory(cached)
+            applyLoadedStory(cached, defaultMaxDepth: defaultMaxDepth)
         }
 
         if engine == nil {
@@ -69,7 +72,7 @@ public final class ThreadViewModel {
 
         do {
             let loaded = try await env.repository.loadThread(itemID: itemID, forceRefresh: forceRefresh)
-            applyLoadedStory(loaded)
+            applyLoadedStory(loaded, defaultMaxDepth: defaultMaxDepth)
             if let ids = engine?.allCommentIDs {
                 env.markRead(loaded, seenCommentIDs: ids)
             }
@@ -93,16 +96,27 @@ public final class ThreadViewModel {
         guard var current = engine else { return }
         PlatformHaptics.selection(enabled: haptics)
         current.toggleCollapse(id)
-        engine = current
-        visibleRows = current.visibleRows
+        syncEngine(current)
+    }
+
+    public func revealHiddenReplies(under parentID: Int, haptics: Bool) {
+        guard var current = engine else { return }
+        PlatformHaptics.selection(enabled: haptics)
+        current.revealHiddenReplies(under: parentID)
+        syncEngine(current)
+    }
+
+    public func updateDepthLimit(_ limit: AppSettings.CommentDepthLimit) {
+        guard var current = engine else { return }
+        current.applyDefaultDepthLimit(limit.maxVisibleDepth)
+        syncEngine(current)
     }
 
     public func collapseAllRoots(haptics: Bool) {
         guard var current = engine else { return }
         PlatformHaptics.light(enabled: haptics)
         current.collapseAllRoots()
-        engine = current
-        visibleRows = current.visibleRows
+        syncEngine(current)
     }
 
     @discardableResult
@@ -110,8 +124,7 @@ public final class ThreadViewModel {
         guard var current = engine else { return nil }
         PlatformHaptics.medium(enabled: haptics)
         let rootID = current.collapseToTop(for: id)
-        engine = current
-        visibleRows = current.visibleRows
+        syncEngine(current)
         return rootID
     }
 
@@ -119,8 +132,7 @@ public final class ThreadViewModel {
         guard var current = engine else { return }
         PlatformHaptics.light(enabled: haptics)
         current.expandAll()
-        engine = current
-        visibleRows = current.visibleRows
+        syncEngine(current)
     }
 
     public func isCollapsed(_ id: Int) -> Bool {
@@ -148,8 +160,7 @@ public final class ThreadViewModel {
         activeNewCommentCursor = (activeNewCommentCursor + 1) % newIDs.count
         let targetID = newIDs[activeNewCommentCursor]
         current.expandAncestors(of: targetID)
-        engine = current
-        visibleRows = current.visibleRows
+        syncEngine(current)
         return targetID
     }
 
@@ -161,8 +172,7 @@ public final class ThreadViewModel {
         let targetID = searchMatchIDs[activeMatchIndex]
         if var current = engine {
             current.expandAncestors(of: targetID)
-            engine = current
-            visibleRows = current.visibleRows
+            syncEngine(current)
         }
         return targetID
     }
@@ -192,16 +202,24 @@ public final class ThreadViewModel {
 
     // MARK: - Private
 
-    private func applyLoadedStory(_ loaded: HNItem) {
+    private func syncEngine(_ updated: CommentTreeEngine) {
+        engine = updated
+        visibleDisplayRows = updated.visibleDisplayRows
+        visibleRows = updated.visibleRows
+    }
+
+    private func applyLoadedStory(_ loaded: HNItem, defaultMaxDepth: Int? = nil) {
         let preservedCollapsed = engine?.collapsedIDs ?? []
+        let preservedDepthGates = engine?.depthCollapsedParentIDs
         let built = CommentTreeEngine(
             story: loaded,
             previouslySeenIDs: previouslySeenIDs,
-            collapsedIDs: preservedCollapsed
+            collapsedIDs: preservedCollapsed,
+            defaultMaxDepth: defaultMaxDepth,
+            preservedDepthCollapsedParentIDs: preservedDepthGates
         )
         story = loaded
-        engine = built
-        visibleRows = built.visibleRows
+        syncEngine(built)
         updateSearchMatches()
     }
 

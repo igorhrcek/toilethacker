@@ -137,9 +137,10 @@ public actor HNRepository {
     }
 
     /// Loads a full story + comment tree using a hybrid parallel strategy:
-    /// 1. Algolia `/items/:id` fetches the entire comment tree in ONE HTTP call.
-    /// 2. Firebase `/item/:id.json` fetches the live score, exact `kids` order, and newest comments.
-    /// 3. Merges them so top-level comments match HN's live ranking and brand-new comments aren't missed.
+    /// 1. HN Web `/item?id=:id` fetches exact HN live comment ranking AND preserves `[flagged]` / `[deleted]`
+    ///    comments with all nested replies beneath them.
+    /// 2. Algolia `/items/:id` provides a fast fallback and supplemental pages for paginated mega-threads.
+    /// 3. Firebase `/item/:id.json` provides exact live story metadata, score, and comment counts.
     public func loadThread(itemID: Int, forceRefresh: Bool = false) async throws -> HNItem {
         if !forceRefresh,
            let cached = threadMemoryCache[itemID],
@@ -148,14 +149,44 @@ public actor HNRepository {
             return cached.item
         }
 
+        async let webTask: (comments: [HNItem], hasMorePages: Bool)? =
+            try? await web.fetchWebThreadComments(itemID: itemID)
         async let algoliaTask: HNItem? = try? await algolia.fetchThread(itemID: itemID)
         async let firebaseTask: HNItem? = try? await firebase.fetchItem(id: itemID)
 
+        let webResult = await webTask
         let algoliaItem = await algoliaTask
         let firebaseItem = await firebaseTask
 
         let merged: HNItem
-        if let algoliaItem, let firebaseItem {
+        if let webResult, !webResult.comments.isEmpty, let base = firebaseItem ?? algoliaItem {
+            var comments = webResult.comments
+            if webResult.hasMorePages, let algoliaItem {
+                let existingRootIDs = Set(comments.map(\.id))
+                for extraRoot in algoliaItem.children where !existingRootIDs.contains(extraRoot.id) {
+                    comments.append(extraRoot)
+                }
+            }
+            let fb = firebaseItem
+            let alg = algoliaItem
+            merged = HNItem(
+                id: base.id,
+                kind: (fb?.kind != nil && fb?.kind != .unknown) ? fb!.kind : (alg?.kind ?? base.kind),
+                author: fb?.author ?? alg?.author ?? base.author,
+                time: fb?.time ?? alg?.time ?? base.time,
+                title: fb?.title ?? alg?.title ?? base.title,
+                text: fb?.text ?? alg?.text ?? base.text,
+                url: fb?.url ?? alg?.url ?? base.url,
+                score: max(fb?.score ?? 0, alg?.score ?? 0),
+                descendants: max(fb?.descendants ?? 0, alg?.descendants ?? 0),
+                parentID: fb?.parentID ?? alg?.parentID,
+                storyID: alg?.storyID ?? base.storyID,
+                kids: (fb?.kids.isEmpty == false) ? fb!.kids : (alg?.kids ?? []),
+                isDeleted: fb?.isDeleted ?? false,
+                isDead: fb?.isDead ?? false,
+                children: comments
+            )
+        } else if let algoliaItem, let firebaseItem {
             merged = await mergeAlgoliaAndFirebase(algolia: algoliaItem, firebase: firebaseItem)
         } else if let algoliaItem {
             merged = algoliaItem

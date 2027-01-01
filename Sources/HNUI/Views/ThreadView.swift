@@ -290,6 +290,9 @@ public struct ThreadView: View {
                     hasLoaded = true
                     await viewModel.load(using: env, forceRefresh: false)
                 }
+                .onChange(of: env.settings.defaultCommentDepthLimit) { _, newLimit in
+                    viewModel.updateDepthLimit(newLimit)
+                }
         }
     }
 
@@ -348,93 +351,109 @@ public struct ThreadView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(palette.background)
             } else {
-                ForEach(viewModel.visibleRows) { row in
-                    let isOwn = env.session?.username.lowercased() == row.item.author?.lowercased()
-                    CommentRowView(
-                        row: row,
-                        isCollapsed: viewModel.isCollapsed(row.id),
-                        isUpvoted: env.upvotedIDs.contains(row.id),
-                        isBookmarked: env.bookmarkedIDs.contains(row.id),
-                        isOwnComment: isOwn,
-                        railStyle: env.settings.threadRailStyle,
-                        newCommentHighlightStyle: env.settings.newCommentHighlightStyle,
-                        tintMetadataAccent: env.settings.tintMetadataAccent,
-                        dimFlagged: env.settings.dimFlaggedComments,
-                        highlightQuery: viewModel.isSearching ? viewModel.searchQuery : nil,
-                        palette: palette,
-                        typography: typography,
-                        onTapCollapse: {
-                            guard env.settings.collapseBehavior == .tap else { return }
-                            withAnimation(HNMotion.adaptive(HNMotion.collapse, reduceMotion: reduceMotion)) {
-                                viewModel.toggleCollapse(
-                                    row.id,
-                                    haptics: env.settings.hapticLevel == .full
-                                )
-                            }
-                        },
-                        onOpenURL: handleLinkTap,
-                        onTapAuthor: { username in
-                            env.presentedUsername = username
-                        },
-                        onReply: { openReply(to: row.item) },
-                        onUpvote: { Task { await env.toggleUpvote(for: row.item) } },
-                        onToggleSave: { env.toggleBookmark(for: row.item) },
-                        onPeekAncestors: { viewModel.ancestorPeekRow = row },
-                        onSelectText: { viewModel.selectTextRow = row },
-                        onCopyText: {
-                            PlatformClipboard.copy(HNHTMLParser.plainText(from: row.item.text ?? ""))
-                            PlatformHaptics.light(enabled: env.settings.hapticsEnabled)
-                            env.showToast("Comment copied", systemImage: "doc.on.doc", style: .success)
-                        },
-                        onCollapseToTop: { performCollapseToTop(rowID: row.id, proxy: proxy) },
-                        onEdit: { viewModel.editTarget = row.item },
-                        onDelete: { Task { await viewModel.deleteComment(row.item, using: env) } },
-                        onFlag: { Task { await viewModel.flagItem(row.item, using: env) } }
-                    )
-                    .frame(
-                        maxWidth: env.settings.comfortableReadingWidth ? 720 : .infinity,
-                        alignment: .leading
-                    )
-                    .frame(maxWidth: .infinity)
-                    .nativeApolloSwipe(
-                        leadingShort: NativeSwipeAction(
-                            systemImage: "arrow.up",
-                            color: palette.upvote
-                        ) {
-                            Task { await env.toggleUpvote(for: row.item) }
-                        },
-                        leadingLong: NativeSwipeAction(
-                            systemImage: env.bookmarkedIDs
-                                .contains(row.id) ? "bookmark.slash" : "bookmark.fill",
-                            color: Color(hex: 0x10B981)
-                        ) {
-                            env.toggleBookmark(for: row.item)
-                        },
-                        trailingShort: NativeSwipeAction(
-                            systemImage: "arrowshape.turn.up.left.fill",
-                            color: Color(hex: 0x2563EB)
-                        ) {
-                            openReply(to: row.item)
-                        },
-                        trailingLong: env.settings.collapseBehavior != .off
-                            ? NativeSwipeAction(
-                                systemImage: "arrow.up.to.line",
-                                color: Color(hex: 0x7C3AED)
+                ForEach(viewModel.visibleDisplayRows) { entry in
+                    switch entry {
+                    case let .comment(row):
+                        let isOwn = env.session?.username.lowercased() == row.item.author?.lowercased()
+                        CommentRowView(
+                            row: row,
+                            isCollapsed: viewModel.isCollapsed(row.id),
+                            isUpvoted: env.upvotedIDs.contains(row.id),
+                            isBookmarked: env.bookmarkedIDs.contains(row.id),
+                            isOwnComment: isOwn,
+                            railStyle: env.settings.threadRailStyle,
+                            newCommentHighlightStyle: env.settings.newCommentHighlightStyle,
+                            tintMetadataAccent: env.settings.tintMetadataAccent,
+                            dimFlagged: env.settings.dimFlaggedComments,
+                            highlightQuery: viewModel.isSearching ? viewModel.searchQuery : nil,
+                            palette: palette,
+                            typography: typography,
+                            onTapCollapse: {
+                                guard env.settings.collapseBehavior == .tap else { return }
+                                withAnimation(
+                                    HNMotion.adaptive(HNMotion.collapse, reduceMotion: reduceMotion)
+                                ) {
+                                    viewModel.toggleCollapse(
+                                        row.id,
+                                        haptics: env.settings.hapticLevel == .full
+                                    )
+                                }
+                            },
+                            onOpenURL: handleLinkTap,
+                            onTapAuthor: { username in
+                                env.presentedUsername = username
+                            },
+                            onReply: { openReply(to: row.item) },
+                            onUpvote: { Task { await env.toggleUpvote(for: row.item) } },
+                            onToggleSave: { env.toggleBookmark(for: row.item) },
+                            onPeekAncestors: { viewModel.ancestorPeekRow = row },
+                            onSelectText: { viewModel.selectTextRow = row },
+                            onCopyText: {
+                                PlatformClipboard.copy(HNHTMLParser.plainText(from: row.item.text ?? ""))
+                                PlatformHaptics.light(enabled: env.settings.hapticsEnabled)
+                                env.showToast("Comment copied", systemImage: "doc.on.doc", style: .success)
+                            },
+                            onCollapseToTop: { performCollapseToTop(rowID: row.id, proxy: proxy) },
+                            onEdit: { viewModel.editTarget = row.item },
+                            onDelete: { Task { await viewModel.deleteComment(row.item, using: env) } },
+                            onFlag: { Task { await viewModel.flagItem(row.item, using: env) } }
+                        )
+                        .frame(
+                            maxWidth: env.settings.comfortableReadingWidth ? 720 : .infinity,
+                            alignment: .leading
+                        )
+                        .frame(maxWidth: .infinity)
+                        .nativeApolloSwipe(
+                            leadingShort: NativeSwipeAction(
+                                systemImage: "arrow.up",
+                                color: palette.upvote
                             ) {
-                                performCollapseToTop(rowID: row.id, proxy: proxy)
+                                Task { await env.toggleUpvote(for: row.item) }
+                            },
+                            leadingLong: NativeSwipeAction(
+                                systemImage: env.bookmarkedIDs
+                                    .contains(row.id) ? "bookmark.slash" : "bookmark.fill",
+                                color: Color(hex: 0x10B981)
+                            ) {
+                                env.toggleBookmark(for: row.item)
+                            },
+                            trailingShort: NativeSwipeAction(
+                                systemImage: "arrowshape.turn.up.left.fill",
+                                color: Color(hex: 0x2563EB)
+                            ) {
+                                openReply(to: row.item)
+                            },
+                            trailingLong: env.settings.collapseBehavior != .off
+                                ? NativeSwipeAction(
+                                    systemImage: "arrow.up.to.line",
+                                    color: Color(hex: 0x7C3AED)
+                                ) {
+                                    performCollapseToTop(rowID: row.id, proxy: proxy)
+                                }
+                                : nil,
+                            hapticsEnabled: env.settings.hapticsEnabled
+                        )
+                        .id(row.id)
+                        .onAppear {
+                            if row.depth == 0 {
+                                viewModel.currentTopVisibleCommentID = row.id
                             }
-                            : nil,
-                        hapticsEnabled: env.settings.hapticsEnabled
-                    )
-                    .id(row.id)
-                    .onAppear {
-                        if row.depth == 0 {
-                            viewModel.currentTopVisibleCommentID = row.id
                         }
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(palette.background)
+
+                    case let .loadMoreReplies(parentID, depth, hiddenCount):
+                        loadMoreRepliesRow(parentID: parentID, depth: depth, hiddenCount: hiddenCount)
+                            .frame(
+                                maxWidth: env.settings.comfortableReadingWidth ? 720 : .infinity,
+                                alignment: .leading
+                            )
+                            .frame(maxWidth: .infinity)
+                            .listRowInsets(EdgeInsets())
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(palette.background)
                     }
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(palette.background)
                 }
 
                 // Bottom breathing space so FloatingComposeButton never covers the last comment
@@ -453,6 +472,55 @@ public struct ThreadView: View {
         .refreshable {
             await viewModel.load(using: env, forceRefresh: true)
         }
+    }
+
+    private func loadMoreRepliesRow(parentID: Int, depth: Int, hiddenCount: Int) -> some View {
+        let capped = min(depth, 6)
+        let indent = CGFloat(capped) * typography.commentIndentStep
+        let showRail = capped > 0 && env.settings.threadRailStyle != .off
+        let label = hiddenCount == 1 ? "1 more reply" : "\(hiddenCount) more replies"
+
+        return Button {
+            withAnimation(HNMotion.adaptive(HNMotion.collapse, reduceMotion: reduceMotion)) {
+                viewModel.revealHiddenReplies(
+                    under: parentID,
+                    haptics: env.settings.hapticsEnabled
+                )
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(label)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.accent)
+                Spacer()
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(palette.accent.opacity(0.8))
+            }
+            .padding(.leading, showRail ? 11.5 : 0)
+            .overlay(alignment: .leading) {
+                if showRail {
+                    RoundedRectangle(cornerRadius: 0.75, style: .continuous)
+                        .fill(palette.depthGuideColor(for: depth, style: env.settings.threadRailStyle))
+                        .frame(width: 1.5)
+                        .padding(.vertical, 2)
+                }
+            }
+            .padding(.vertical, 10)
+            .padding(.leading, 16 + indent)
+            .padding(.trailing, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.background)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(palette.separator)
+                    .frame(height: 0.5)
+                    .padding(.leading, 16 + indent)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Load \(label)")
     }
 
     private func performCollapseToTop(rowID: Int, proxy: ScrollViewProxy) {

@@ -486,6 +486,22 @@ public actor HNWebClient {
         return HNPageParser.extractStoryIDs(fromFeedHTML: response.utf8String)
     }
 
+    /// Fetches and parses the live Hacker News comment tree for a story directly from `item?id=...`.
+    /// Includes exact HN comment ranking and `[flagged]` / `[deleted]` nodes with all nested replies.
+    public func fetchWebThreadComments(itemID: Int) async throws -> (comments: [HNItem], hasMorePages: Bool) {
+        let url = Self.baseURL.appendingPathComponent("item")
+            .appending(queryItems: [URLQueryItem(name: "id", value: String(itemID))])
+        var headers: [String: String] = [:]
+        if let session = currentSession() {
+            headers["Cookie"] = session.cookieHeaderValue
+        }
+        let response = try await http.send(HTTPRequest(url: url, headers: headers))
+        guard (200 ..< 300).contains(response.statusCode) else {
+            throw HNError.httpStatus(response.statusCode, nil)
+        }
+        return HNPageParser.parseWebThreadComments(fromHTML: response.utf8String, storyID: itemID)
+    }
+
     // MARK: - Private Helpers
 
     private func requireSession() throws -> HNSession {

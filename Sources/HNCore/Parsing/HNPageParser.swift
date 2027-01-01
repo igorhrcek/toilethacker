@@ -92,6 +92,219 @@ public enum HNPageParser {
         return ids
     }
 
+    /// Parses the full live Hacker News comment tree directly from `news.ycombinator.com/item?id=...` HTML.
+    /// Preserves exact HN ranking at every depth AND keeps `[flagged]` / `[deleted]` comments along with
+    /// all live nested replies beneath them (which Algolia omits when indexing `dead` items).
+    public static func parseWebThreadComments(
+        fromHTML html: String,
+        storyID: Int
+    ) -> (comments: [HNItem], hasMorePages: Bool) {
+        struct ParsedNode {
+            let depth: Int
+            var item: HNItem
+        }
+
+        let marker = "class=\"athing comtr"
+        let altMarker = "class='athing comtr"
+        var sliceStarts: [String.Index] = []
+        var cursor = html.startIndex
+
+        while cursor < html.endIndex {
+            let r1 = html.range(of: marker, range: cursor ..< html.endIndex)
+            let r2 = html.range(of: altMarker, range: cursor ..< html.endIndex)
+            let next: Range<String.Index>? = switch (r1, r2) {
+            case let (a?, b?): a.lowerBound < b.lowerBound ? a : b
+            case let (a?, nil): a
+            case let (nil, b?): b
+            case (nil, nil): nil
+            }
+            guard let match = next else { break }
+            sliceStarts.append(match.lowerBound)
+            cursor = match.upperBound
+        }
+
+        guard !sliceStarts.isEmpty else {
+            return ([], false)
+        }
+
+        var parsed: [ParsedNode] = []
+        parsed.reserveCapacity(sliceStarts.count)
+
+        let isoFormatter = ISO8601DateFormatter()
+        isoFormatter.formatOptions = [
+            .withFullDate,
+            .withTime,
+            .withDashSeparatorInDate,
+            .withColonSeparatorInTime,
+        ]
+
+        for idx in sliceStarts.indices {
+            let start = sliceStarts[idx]
+            let end = (idx + 1 < sliceStarts.count) ? sliceStarts[idx + 1] : html.endIndex
+            let slice = html[start ..< end]
+
+            guard let id = extractFirstInt(after: "id=", in: slice) else { continue }
+            let depth = extractFirstInt(after: "indent=", in: slice) ?? 0
+            let author = extractUserID(in: slice)
+            let time = extractCommentTimestamp(in: slice, isoFormatter: isoFormatter) ?? Date()
+            let body = extractCommentBody(in: slice)
+
+            let item = HNItem(
+                id: id,
+                kind: .comment,
+                author: author,
+                time: time,
+                text: body.text,
+                storyID: storyID,
+                isDeleted: body.isDeleted,
+                isDead: body.isDead
+            )
+            parsed.append(ParsedNode(depth: depth, item: item))
+        }
+
+        // Reconstruct nested children tree in O(N) using a parent stack.
+        var roots: [HNItem] = []
+        var stack: [ParsedNode] = []
+
+        func flushStack(downTo targetDepth: Int) {
+            while let last = stack.last, last.depth >= targetDepth {
+                let finished = stack.removeLast()
+                if !stack.isEmpty {
+                    let parentID = stack[stack.count - 1].item.id
+                    let attached = withParentID(finished.item, parentID: parentID)
+                    stack[stack.count - 1].item.children.append(attached)
+                } else {
+                    roots.append(withParentID(finished.item, parentID: storyID))
+                }
+            }
+        }
+
+        for node in parsed {
+            flushStack(downTo: node.depth)
+            stack.append(node)
+        }
+        flushStack(downTo: 0)
+
+        let hasMorePages = html.contains("class=\"morelink\"") || html.contains("class='morelink'")
+        return (roots, hasMorePages)
+    }
+
+    private static func withParentID(_ item: HNItem, parentID: Int) -> HNItem {
+        HNItem(
+            id: item.id,
+            kind: item.kind,
+            author: item.author,
+            time: item.time,
+            title: item.title,
+            text: item.text,
+            url: item.url,
+            score: item.score,
+            descendants: item.descendants,
+            parentID: parentID,
+            storyID: item.storyID,
+            kids: item.children.map(\.id),
+            isDeleted: item.isDeleted,
+            isDead: item.isDead,
+            children: item.children
+        )
+    }
+
+    private static func extractFirstInt(after token: String, in slice: Substring) -> Int? {
+        guard let range = slice.range(of: token) else { return nil }
+        var idx = range.upperBound
+        while idx < slice.endIndex, slice[idx] == "\"" || slice[idx] == "'" || slice[idx] == " " {
+            idx = slice.index(after: idx)
+        }
+        let start = idx
+        while idx < slice.endIndex, slice[idx].isASCII, slice[idx].isNumber {
+            idx = slice.index(after: idx)
+        }
+        guard start < idx else { return nil }
+        return Int(slice[start ..< idx])
+    }
+
+    private static func extractUserID(in slice: Substring) -> String? {
+        guard let range = slice.range(of: "href=\"user?id=") ?? slice.range(of: "href='user?id=") else {
+            return nil
+        }
+        let start = range.upperBound
+        guard let end = slice[start...].firstIndex(where: { $0 == "\"" || $0 == "'" || $0 == "&" }) else {
+            return nil
+        }
+        let raw = String(slice[start ..< end])
+        return raw.isEmpty ? nil : HNHTMLParser.decodeEntities(raw)
+    }
+
+    private static func extractCommentTimestamp(
+        in slice: Substring,
+        isoFormatter: ISO8601DateFormatter
+    ) -> Date? {
+        guard let ageRange = slice.range(of: "class=\"age\"") ?? slice.range(of: "class='age'"),
+              let titleRange = slice.range(of: "title=", range: ageRange.upperBound ..< slice.endIndex)
+        else {
+            return nil
+        }
+        let idx = titleRange.upperBound
+        guard idx < slice.endIndex else { return nil }
+        let quote = slice[idx]
+        guard quote == "\"" || quote == "'" else { return nil }
+        let valStart = slice.index(after: idx)
+        guard let valEnd = slice[valStart...].firstIndex(of: quote) else { return nil }
+        let raw = String(slice[valStart ..< valEnd]).trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // HN emits either "2026-12-31T21:21:08" or "2026-12-31T21:21:08 1798752068".
+        let parts = raw.split(separator: " ")
+        if parts.count >= 2, let epoch = TimeInterval(parts[1]) {
+            return Date(timeIntervalSince1970: epoch)
+        }
+        if let first = parts.first {
+            let iso = String(first)
+            if let date = isoFormatter.date(from: iso.hasSuffix("Z") ? iso : "\(iso)Z") {
+                return date
+            }
+        }
+        return nil
+    }
+
+    private struct ParsedCommentBody {
+        let text: String?
+        let isDead: Bool
+        let isDeleted: Bool
+    }
+
+    private static func extractCommentBody(in slice: Substring) -> ParsedCommentBody {
+        if let commStart = slice.range(of: "class=\"commtext") ?? slice.range(of: "class='commtext"),
+           let openClose = slice[commStart.upperBound...].firstIndex(of: ">")
+        {
+            let bodyStart = slice.index(after: openClose)
+            let bodyEnd = slice.range(of: "</div><div class=\"reply\"", range: bodyStart ..< slice.endIndex)?
+                .lowerBound
+                ?? slice.range(of: "</div><div class='reply'", range: bodyStart ..< slice.endIndex)?
+                .lowerBound
+                ?? slice.range(of: "<div class=\"reply\"", range: bodyStart ..< slice.endIndex)?.lowerBound
+                ?? slice.range(of: "</div>", range: bodyStart ..< slice.endIndex)?.lowerBound
+                ?? slice.endIndex
+            let body = String(slice[bodyStart ..< bodyEnd]).trimmingCharacters(in: .whitespacesAndNewlines)
+            return ParsedCommentBody(text: body.isEmpty ? nil : body, isDead: false, isDeleted: false)
+        }
+
+        if let commentDiv = slice.range(of: "class=\"comment") ?? slice.range(of: "class='comment") {
+            let tail = slice[commentDiv.upperBound...]
+            let endIdx = tail.range(of: "<div class=\"reply\"")?.lowerBound
+                ?? tail.range(of: "<div class='reply'")?.lowerBound
+                ?? tail.endIndex
+            let raw = String(tail[..<endIdx]).lowercased()
+            if raw.contains("[deleted]") {
+                return ParsedCommentBody(text: "[deleted]", isDead: false, isDeleted: true)
+            }
+            if raw.contains("[flagged]") || raw.contains("[dead]") {
+                return ParsedCommentBody(text: "[flagged]", isDead: true, isDeleted: false)
+            }
+        }
+
+        return ParsedCommentBody(text: nil, isDead: true, isDeleted: false)
+    }
+
     /// Extracts the `user=...` session cookie value from HTTP response headers.
     public static func extractUserCookie(fromHeaders headers: [String: String]) -> String? {
         for (key, value) in headers where key.lowercased() == "set-cookie" {
