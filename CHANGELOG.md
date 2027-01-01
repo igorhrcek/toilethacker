@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.2 - 2027-01-01
+
+- Redesign App Icon picker as full-width list and fix icon state sync
+- Update README and screenshots for Profile, gamified stats, and redesigned Settings
+
 ## v1.2.1 - 2027-01-01
 
 - Make comment loading significantly faster with racing and streaming
