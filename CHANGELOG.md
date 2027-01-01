@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.3 - 2027-01-01
+
+- Ensure just release syncs CHANGELOG.md notes into GitHub Releases even when compare link is present
+- Refactor App Icon selector out of Form to fix icon selection, checkmarks, and default reset
+
 ## v1.1.2 - 2027-01-01
 
 - Move App Icon picker to Settings, enlarge Feed selector touch target, and restore favicons in Compact mode
