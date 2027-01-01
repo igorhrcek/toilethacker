@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.2 - 2027-01-01
+
+- Move App Icon picker to Settings, enlarge Feed selector touch target, and restore favicons in Compact mode
+
 ## v1.1.1 - 2027-01-01
 
 - Add PolyForm Noncommercial 1.0.0 license and sync Vesnik changelog notes to GitHub Releases
