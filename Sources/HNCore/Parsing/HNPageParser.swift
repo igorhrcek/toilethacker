@@ -104,24 +104,7 @@ public enum HNPageParser {
             var item: HNItem
         }
 
-        let marker = "class=\"athing comtr"
-        let altMarker = "class='athing comtr"
-        var sliceStarts: [String.Index] = []
-        var cursor = html.startIndex
-
-        while cursor < html.endIndex {
-            let r1 = html.range(of: marker, range: cursor ..< html.endIndex)
-            let r2 = html.range(of: altMarker, range: cursor ..< html.endIndex)
-            let next: Range<String.Index>? = switch (r1, r2) {
-            case let (a?, b?): a.lowerBound < b.lowerBound ? a : b
-            case let (a?, nil): a
-            case let (nil, b?): b
-            case (nil, nil): nil
-            }
-            guard let match = next else { break }
-            sliceStarts.append(match.lowerBound)
-            cursor = match.upperBound
-        }
+        let sliceStarts = findCommentRowStarts(in: html)
 
         guard !sliceStarts.isEmpty else {
             return ([], false)
@@ -177,8 +160,74 @@ public enum HNPageParser {
         }
         flushStack(downTo: 0)
 
-        let hasMorePages = html.contains("class=\"morelink\"") || html.contains("class='morelink'")
+        let tailStart = html.utf8.index(
+            html.utf8.endIndex,
+            offsetBy: -16384,
+            limitedBy: html.utf8.startIndex
+        ) ?? html.utf8.startIndex
+        let tail = html[tailStart...]
+        let hasMorePages = tail.contains("class=\"morelink\"") || tail.contains("class='morelink'")
         return (roots, hasMorePages)
+    }
+
+    /// Single-pass O(N) UTF-8 byte scan matching `class="athing comtr` or `class='athing comtr`.
+    private static func findCommentRowStarts(in html: String) -> [String.Index] {
+        let utf8 = html.utf8
+        let prefix: [UInt8] = [0x63, 0x6C, 0x61, 0x73, 0x73, 0x3D] // "class="
+        let suffix: [UInt8] = [
+            0x61, 0x74, 0x68, 0x69, 0x6E, 0x67, 0x20, 0x63, 0x6F, 0x6D, 0x74, 0x72,
+        ] // "athing comtr"
+        let minPatternLength = prefix.count + 1 + suffix.count
+        guard utf8.count >= minPatternLength else { return [] }
+
+        var starts: [String.Index] = []
+        starts.reserveCapacity(128)
+        let end = utf8.endIndex
+        var cursor = utf8.startIndex
+
+        while cursor < end {
+            guard utf8[cursor] == 0x63 else { // 'c'
+                cursor = utf8.index(after: cursor)
+                continue
+            }
+
+            var idx = cursor
+            var matchedPrefix = true
+            for byte in prefix {
+                guard idx < end, utf8[idx] == byte else {
+                    matchedPrefix = false
+                    break
+                }
+                idx = utf8.index(after: idx)
+            }
+            guard matchedPrefix, idx < end else {
+                cursor = utf8.index(after: cursor)
+                continue
+            }
+
+            let quote = utf8[idx]
+            guard quote == 0x22 || quote == 0x27 else { // '"' or '\''
+                cursor = utf8.index(after: cursor)
+                continue
+            }
+            idx = utf8.index(after: idx)
+
+            var matchedSuffix = true
+            for byte in suffix {
+                guard idx < end, utf8[idx] == byte else {
+                    matchedSuffix = false
+                    break
+                }
+                idx = utf8.index(after: idx)
+            }
+            if matchedSuffix {
+                starts.append(cursor)
+                cursor = idx
+            } else {
+                cursor = utf8.index(after: cursor)
+            }
+        }
+        return starts
     }
 
     private static func withParentID(_ item: HNItem, parentID: Int) -> HNItem {

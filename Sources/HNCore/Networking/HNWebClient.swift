@@ -514,11 +514,21 @@ public actor HNWebClient {
             throw HNError.httpStatus(response.statusCode, nil)
         }
         let html = response.utf8String
-        if case let .rateLimited(message) = HNPageParser.detectError(inHTML: html) {
+        if html.utf8.count < 32768,
+           case let .rateLimited(message) = HNPageParser.detectError(inHTML: html)
+        {
             rateLimitCooldownUntil = Date().addingTimeInterval(30)
             throw HNError.rateLimited(message)
         }
-        return HNPageParser.parseWebThreadComments(fromHTML: html, storyID: itemID)
+        let parsed = HNPageParser.parseWebThreadComments(fromHTML: html, storyID: itemID)
+        if parsed.comments.isEmpty,
+           html.utf8.count >= 32768,
+           case let .rateLimited(message) = HNPageParser.detectError(inHTML: html)
+        {
+            rateLimitCooldownUntil = Date().addingTimeInterval(30)
+            throw HNError.rateLimited(message)
+        }
+        return parsed
     }
 
     // MARK: - Private Helpers

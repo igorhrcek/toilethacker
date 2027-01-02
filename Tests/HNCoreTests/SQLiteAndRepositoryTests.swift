@@ -119,4 +119,49 @@ struct SQLiteAndRepositoryTests {
         #expect(merged.children.map(\.id) == [10, 20, 30])
         #expect(merged.children[2].text == "Brand new comment")
     }
+
+    @Test func markReadAndSaveBookmarkStripEmbeddedChildren() async throws {
+        let store = try SQLiteStore(path: ":memory:")
+        let reply = HNItem(
+            id: 2002,
+            kind: .comment,
+            author: "bob",
+            text: "Nested reply",
+            parentID: 2001,
+            storyID: 2000
+        )
+        let topComment = HNItem(
+            id: 2001,
+            kind: .comment,
+            author: "alice",
+            text: "Top comment",
+            parentID: 2000,
+            storyID: 2000,
+            kids: [2002],
+            children: [reply]
+        )
+        let storyWithTree = HNItem(
+            id: 2000,
+            kind: .story,
+            author: "op",
+            title: "Mega Thread",
+            score: 420,
+            descendants: 2,
+            kids: [2001],
+            children: [topComment]
+        )
+
+        try await store.markRead(storyWithTree, seenCommentIDs: [2001, 2002])
+        try await store.saveBookmark(storyWithTree)
+
+        let history = await store.loadReadHistory(limit: 10)
+        #expect(history.count == 1)
+        #expect(history[0].item.id == 2000)
+        #expect(history[0].item.children.isEmpty)
+
+        let bookmarks = await store.loadBookmarks()
+        #expect(bookmarks.count == 1)
+        #expect(bookmarks[0].item.id == 2000)
+        #expect(bookmarks[0].item.children.isEmpty)
+    }
 }

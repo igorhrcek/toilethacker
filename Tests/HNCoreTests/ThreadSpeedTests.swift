@@ -416,4 +416,102 @@ struct ThreadSpeedTests {
         let blocks = HNHTMLParser.parse(html)
         #expect(HNHTMLParser.plainText(from: blocks) == HNHTMLParser.plainText(from: html))
     }
+
+    @Test func parseWebThreadCommentsHandles1000CommentsLinearly() {
+        var html = "<html><body><table class=\"comment-tree\">"
+        html.reserveCapacity(1_600_000)
+        let bodyPadding = String(
+            repeating: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. ",
+            count: 20
+        )
+        for index in 0 ..< 1000 {
+            let depth = index % 4 == 0 ? 0 : (index % 4)
+            let id = 20000 + index
+            html.append("""
+            <tr class="athing comtr" id="\(id)"><td>
+              <td class="ind" indent="\(depth)"></td>
+              <span class="comhead"><a href="user?id=u\(index)">u\(index)</a>
+                <span class="age" title="2026-12-31T10:00:00 1798711200"></span></span>
+              <div class="comment"><div class="commtext c00">Comment \(index): \(bodyPadding)</div></div>
+            </td></tr>
+            """)
+        }
+        html.append("</table></body></html>")
+
+        let start = Date()
+        let result = HNPageParser.parseWebThreadComments(fromHTML: html, storyID: 19999)
+        let elapsedMs = Date().timeIntervalSince(start) * 1000
+
+        func countAll(_ items: [HNItem]) -> Int {
+            items.reduce(0) { $0 + 1 + countAll($1.children) }
+        }
+
+        #expect(result.hasMorePages == false)
+        #expect(countAll(result.comments) == 1000)
+        #expect(result.comments.count == 250)
+        #expect(elapsedMs < 500, "Expected 1,000 comments to parse under 500ms, got \(Int(elapsedMs))ms")
+    }
+
+    @Test func deepLinkedStoryEmitsFirebaseHeaderImmediatelyBeforeCommentsArrive() async throws {
+        let store = try SQLiteStore(path: ":memory:")
+        let webHTML = """
+        <html><body>
+          <tr class="athing comtr" id="1402"><td>
+            <td class="ind" indent="0"></td>
+            <span class="comhead"><a href="user?id=bob">bob</a>
+              <span class="age" title="2026-12-31T10:01:00 1798711260"></span></span>
+            <div class="comment"><div class="commtext c00">Web comment</div></div>
+          </td></tr>
+        </body></html>
+        """
+
+        let mock = AsyncMockHTTPClient { req in
+            let url = req.url.absoluteString
+            if url.contains("firebaseio.com/v0/item/1400.json") {
+                try? await Task.sleep(for: .milliseconds(15))
+                let json = """
+                { "id": 1400, "type": "story", "by": "op", "time": 1700000000,
+                  "title": "Deep Link Story", "url": "https://example.com/post",
+                  "score": 180, "descendants": 50, "kids": [1401, 1402] }
+                """
+                return HTTPResponse(statusCode: 200, data: Data(json.utf8))
+            }
+            if url.contains("hn.algolia.com/api/v1/items/1400") {
+                try? await Task.sleep(for: .milliseconds(150))
+                let json = """
+                {
+                  "id": 1400, "created_at_i": 1700000000, "type": "story",
+                  "author": "op", "title": "Deep Link Story", "points": 180,
+                  "children": [
+                    { "id": 1401, "created_at_i": 1700000010, "type": "comment",
+                      "author": "alice", "text": "Algolia comment", "parent_id": 1400, "children": [] }
+                  ]
+                }
+                """
+                return HTTPResponse(statusCode: 200, data: Data(json.utf8))
+            }
+            if url.contains("news.ycombinator.com/item?id=1400") {
+                try? await Task.sleep(for: .milliseconds(300))
+                return HTTPResponse(statusCode: 200, data: Data(webHTML.utf8))
+            }
+            return HTTPResponse(statusCode: 404)
+        }
+
+        let repo = HNRepository(http: mock, sessionStore: InMemorySessionStore(), store: store)
+        let start = Date()
+        var emissions: [(ms: Double, item: HNItem)] = []
+        for try await item in repo.loadThreadStream(itemID: 1400, knownStory: nil, forceRefresh: true) {
+            emissions.append((Date().timeIntervalSince(start) * 1000, item))
+        }
+
+        #expect(emissions.count == 3)
+        #expect(emissions[0].ms < 100)
+        #expect(emissions[0].item.title == "Deep Link Story")
+        #expect(emissions[0].item.children.isEmpty)
+        #expect(emissions[1].item.children.map(\.id) == [1401])
+        #expect(emissions[2].item.children.map(\.id) == [1402])
+
+        let cached = try #require(await repo.cachedThread(itemID: 1400))
+        #expect(cached.children.map(\.id) == [1402])
+    }
 }

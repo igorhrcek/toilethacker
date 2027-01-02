@@ -63,6 +63,14 @@ public struct HNItem: Identifiable, Codable, Sendable, Hashable {
         self.children = children
     }
 
+    /// Returns a compact copy with embedded `children` stripped (for lightweight history/bookmark storage).
+    public var withoutChildren: HNItem {
+        guard !children.isEmpty else { return self }
+        var copy = self
+        copy.children = []
+        return copy
+    }
+
     /// Canonical Hacker News discussion URL for this item.
     public var hnURL: URL {
         URL(string: "https://news.ycombinator.com/item?id=\(id)")!

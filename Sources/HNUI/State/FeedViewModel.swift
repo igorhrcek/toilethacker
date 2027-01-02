@@ -15,6 +15,7 @@ public final class FeedViewModel {
     public var errorMessage: String?
 
     private var currentPage = 0
+    private var needsDeferredRefresh = false
     private var prefetchTask: Task<Void, Never>?
     private var previewPrefetchTask: Task<Void, Never>?
     private var lastPreviewAnchorIndex = -1
@@ -90,12 +91,37 @@ public final class FeedViewModel {
     }
 
     /// Loads cached feed instantly (0ms), then refreshes from network in the background.
+    /// Defers background network refresh when a deep-linked story sheet is opening at cold launch.
     public func loadInitial(using env: AppEnvironment) async {
         selectedFeed = env.settings.defaultFeed
+        if env.deepLinkedStoryID != nil {
+            let cached = await env.repository.cachedFeed(for: selectedFeed)
+            if !cached.isEmpty {
+                rawItems = cached
+            }
+            needsDeferredRefresh = true
+            return
+        }
         await switchFeed(to: selectedFeed, using: env)
     }
 
+    public func runDeferredRefreshIfNeeded(using env: AppEnvironment) async {
+        guard needsDeferredRefresh else { return }
+        needsDeferredRefresh = false
+        let visible = filtered(using: env).visible
+        if !visible.isEmpty {
+            schedulePreviewPreload(
+                for: visible,
+                startingAt: 0,
+                using: env,
+                forceRestart: true
+            )
+        }
+        await refresh(using: env, forceRefresh: true)
+    }
+
     public func switchFeed(to feed: HNFeed, using env: AppEnvironment) async {
+        needsDeferredRefresh = false
         prefetchTask?.cancel()
         previewPrefetchTask?.cancel()
         lastPreviewAnchorIndex = -1

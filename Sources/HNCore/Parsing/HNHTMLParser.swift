@@ -319,16 +319,79 @@ public enum HNHTMLParser {
         return output
     }
 
+    private static func isIdentifierByte(_ byte: UInt8) -> Bool {
+        (byte >= 0x41 && byte <= 0x5A) // A-Z
+            || (byte >= 0x61 && byte <= 0x7A) // a-z
+            || (byte >= 0x30 && byte <= 0x39) // 0-9
+            || byte == 0x5F // _
+            || byte == 0x2D // -
+    }
+
+    private static func isASCIIWhitespace(_ byte: UInt8) -> Bool {
+        byte == 0x20 || byte == 0x09 || byte == 0x0A || byte == 0x0D || byte == 0x0C
+    }
+
+    private static func lowerASCIIByte(_ byte: UInt8) -> UInt8 {
+        (byte >= 0x41 && byte <= 0x5A) ? (byte + 32) : byte
+    }
+
     private static func extractAttribute(_ name: String, from tagBody: String) -> String? {
-        let pattern = #"(?i)\b\#(name)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
-        let nsRange = NSRange(tagBody.startIndex ..< tagBody.endIndex, in: tagBody)
-        guard let match = regex.firstMatch(in: tagBody, range: nsRange) else { return nil }
-        for group in 1 ... 3 {
-            let range = match.range(at: group)
-            if range.location != NSNotFound, let swiftRange = Range(range, in: tagBody) {
-                return String(tagBody[swiftRange])
+        let nameBytes = name.utf8.map(lowerASCIIByte)
+        guard !nameBytes.isEmpty else { return nil }
+        let utf8 = tagBody.utf8
+        let start = utf8.startIndex
+        let end = utf8.endIndex
+        var cursor = start
+
+        while cursor < end {
+            let atBoundary: Bool
+            if cursor == start {
+                atBoundary = true
+            } else {
+                let prev = utf8[utf8.index(before: cursor)]
+                atBoundary = !isIdentifierByte(prev)
             }
+
+            if atBoundary, lowerASCIIByte(utf8[cursor]) == nameBytes[0] {
+                var idx = cursor
+                var matched = true
+                for target in nameBytes {
+                    guard idx < end, lowerASCIIByte(utf8[idx]) == target else {
+                        matched = false
+                        break
+                    }
+                    idx = utf8.index(after: idx)
+                }
+
+                if matched {
+                    while idx < end, isASCIIWhitespace(utf8[idx]) {
+                        idx = utf8.index(after: idx)
+                    }
+                    if idx < end, utf8[idx] == 0x3D { // '='
+                        idx = utf8.index(after: idx)
+                        while idx < end, isASCIIWhitespace(utf8[idx]) {
+                            idx = utf8.index(after: idx)
+                        }
+                        guard idx < end else { return nil }
+                        let first = utf8[idx]
+                        if first == 0x22 || first == 0x27 { // '"' or '\''
+                            let valueStart = utf8.index(after: idx)
+                            var valueEnd = valueStart
+                            while valueEnd < end, utf8[valueEnd] != first {
+                                valueEnd = utf8.index(after: valueEnd)
+                            }
+                            return valueEnd < end ? String(tagBody[valueStart ..< valueEnd]) : nil
+                        }
+                        let valueStart = idx
+                        var valueEnd = valueStart
+                        while valueEnd < end, !isASCIIWhitespace(utf8[valueEnd]), utf8[valueEnd] != 0x3E {
+                            valueEnd = utf8.index(after: valueEnd)
+                        }
+                        return valueStart < valueEnd ? String(tagBody[valueStart ..< valueEnd]) : nil
+                    }
+                }
+            }
+            cursor = utf8.index(after: cursor)
         }
         return nil
     }
@@ -337,12 +400,13 @@ public enum HNHTMLParser {
         var result = spans
         while let first = result.first {
             if case let .text(s) = first {
-                let trimmed = s.replacingOccurrences(of: #"^\s+"#, with: "", options: .regularExpression)
-                if trimmed.isEmpty {
-                    result.removeFirst()
-                } else {
-                    result[0] = .text(trimmed)
+                if let start = s.firstIndex(where: { !$0.isWhitespace }) {
+                    if start != s.startIndex {
+                        result[0] = .text(String(s[start...]))
+                    }
                     break
+                } else {
+                    result.removeFirst()
                 }
             } else {
                 break
@@ -350,11 +414,21 @@ public enum HNHTMLParser {
         }
         while let last = result.last {
             if case let .text(s) = last {
-                let trimmed = s.replacingOccurrences(of: #"\s+$"#, with: "", options: .regularExpression)
-                if trimmed.isEmpty {
+                var end = s.endIndex
+                while end > s.startIndex {
+                    let prev = s.index(before: end)
+                    if s[prev].isWhitespace {
+                        end = prev
+                    } else {
+                        break
+                    }
+                }
+                if end == s.startIndex {
                     result.removeLast()
                 } else {
-                    result[result.count - 1] = .text(trimmed)
+                    if end != s.endIndex {
+                        result[result.count - 1] = .text(String(s[..<end]))
+                    }
                     break
                 }
             } else {

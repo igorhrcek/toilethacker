@@ -204,7 +204,7 @@ public actor SQLiteStore {
     // MARK: - Read History & Seen Comments
 
     public func markRead(_ item: HNItem, seenCommentIDs: Set<Int>? = nil) throws {
-        let itemData = try encoder.encode(item)
+        let itemData = try encoder.encode(item.withoutChildren)
         let seenData = try seenCommentIDs.map { try encoder.encode(Array($0)) }
         try executeStatement(
             """
@@ -251,6 +251,7 @@ public actor SQLiteStore {
 
     public func loadReadHistory(limit: Int = 100) -> [ReadHistoryEntry] {
         var entries: [ReadHistoryEntry] = []
+        var toCompact: [HNItem] = []
         _ = try? queryStatement(
             "SELECT payload, read_at FROM read_items WHERE payload IS NOT NULL ORDER BY read_at DESC LIMIT ?;"
         ) { stmt in
@@ -259,8 +260,20 @@ public actor SQLiteStore {
             if let data = readBlob(stmt, column: 0),
                let item = try? decoder.decode(HNItem.self, from: data)
             {
+                let compact = item.withoutChildren
+                if !item.children.isEmpty {
+                    toCompact.append(compact)
+                }
                 let date = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 1))
-                entries.append(ReadHistoryEntry(item: item, readAt: date))
+                entries.append(ReadHistoryEntry(item: compact, readAt: date))
+            }
+        }
+        for compact in toCompact {
+            if let data = try? encoder.encode(compact) {
+                try? executeStatement("UPDATE read_items SET payload = ? WHERE item_id = ?;") { stmt in
+                    bindBlob(stmt, index: 1, data: data)
+                    sqlite3_bind_int64(stmt, 2, Int64(compact.id))
+                }
             }
         }
         return entries
@@ -273,7 +286,7 @@ public actor SQLiteStore {
     // MARK: - Bookmarks (Saved Items)
 
     public func saveBookmark(_ item: HNItem) throws {
-        let data = try encoder.encode(item)
+        let data = try encoder.encode(item.withoutChildren)
         try executeStatement(
             "INSERT OR REPLACE INTO saved_items (item_id, payload, saved_at) VALUES (?, ?, ?);"
         ) { stmt in
@@ -291,14 +304,27 @@ public actor SQLiteStore {
 
     public func loadBookmarks() -> [SavedEntry] {
         var entries: [SavedEntry] = []
+        var toCompact: [HNItem] = []
         _ = try? queryStatement(
             "SELECT payload, saved_at FROM saved_items ORDER BY saved_at DESC;"
         ) { _ in } onRow: { stmt in
             if let data = readBlob(stmt, column: 0),
                let item = try? decoder.decode(HNItem.self, from: data)
             {
+                let compact = item.withoutChildren
+                if !item.children.isEmpty {
+                    toCompact.append(compact)
+                }
                 let date = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 1))
-                entries.append(SavedEntry(item: item, savedAt: date))
+                entries.append(SavedEntry(item: compact, savedAt: date))
+            }
+        }
+        for compact in toCompact {
+            if let data = try? encoder.encode(compact) {
+                try? executeStatement("UPDATE saved_items SET payload = ? WHERE item_id = ?;") { stmt in
+                    bindBlob(stmt, index: 1, data: data)
+                    sqlite3_bind_int64(stmt, 2, Int64(compact.id))
+                }
             }
         }
         return entries

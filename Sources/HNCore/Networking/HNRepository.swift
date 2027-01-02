@@ -315,7 +315,7 @@ public actor HNRepository {
             group.addTask(priority: .userInitiated) {
                 let res = try? await web.fetchWebThreadComments(
                     itemID: itemID,
-                    timeoutInterval: 4.5,
+                    timeoutInterval: 8.0,
                     priority: 1.0
                 )
                 return .web(res)
@@ -323,7 +323,7 @@ public actor HNRepository {
             group.addTask(priority: .userInitiated) {
                 let item = try? await algolia.fetchThread(
                     itemID: itemID,
-                    timeoutInterval: 4.5,
+                    timeoutInterval: 8.0,
                     priority: 1.0
                 )
                 return .algolia(item)
@@ -419,21 +419,28 @@ public actor HNRepository {
                                 group.cancelAll()
                                 return
                             }
-                        } else if !spawnedSmallTree,
-                                  knownStory == nil,
-                                  item.descendants > 0,
-                                  item.descendants <= 20,
-                                  !item.kids.isEmpty
-                        {
-                            spawnedSmallTree = true
-                            group.addTask(priority: .userInitiated) {
-                                let tree = await firebase.fetchSmallThreadTree(
-                                    story: item,
-                                    maxComments: 25,
-                                    priority: 1.0,
-                                    timeoutInterval: 4.0
-                                )
-                                return .firebaseSmallTree(tree)
+                        } else {
+                            // Emit the story header immediately for deep-linked stories without caching an
+                            // empty tree.
+                            if !didYieldAny, knownStory == nil, algoliaItem == nil {
+                                emit(item)
+                            }
+                            if !spawnedSmallTree,
+                               knownStory == nil,
+                               item.descendants > 0,
+                               item.descendants <= 20,
+                               !item.kids.isEmpty
+                            {
+                                spawnedSmallTree = true
+                                group.addTask(priority: .userInitiated) {
+                                    let tree = await firebase.fetchSmallThreadTree(
+                                        story: item,
+                                        maxComments: 25,
+                                        priority: 1.0,
+                                        timeoutInterval: 4.0
+                                    )
+                                    return .firebaseSmallTree(tree)
+                                }
                             }
                         }
                     }

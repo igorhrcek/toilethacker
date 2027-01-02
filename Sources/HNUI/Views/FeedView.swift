@@ -103,6 +103,10 @@ public struct FeedView: View {
                     env.deepLinkedFeed = nil
                     Task { await viewModel.switchFeed(to: newFeed, using: env) }
                 }
+                .onChange(of: env.deepLinkedStoryID) { _, newID in
+                    guard newID == nil else { return }
+                    Task { await viewModel.runDeferredRefreshIfNeeded(using: env) }
+                }
                 .onChange(of: env.settings.storyLayoutStyle) { _, _ in
                     viewModel.preloadVisibleWindow(using: env)
                 }
