@@ -622,6 +622,8 @@ public final class AppEnvironment {
 
     public func unhideItem(_ itemID: Int) {
         hiddenIDs.remove(itemID)
+        PlatformHaptics.light(enabled: settings.hapticsEnabled)
+        showToast("Story restored", systemImage: "eye", style: .success)
         Task {
             try? await repository.store.setItemFlag("hidden", itemID: itemID, enabled: false)
             if session != nil {

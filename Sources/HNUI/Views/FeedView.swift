@@ -75,18 +75,10 @@ public struct FeedView: View {
                     }
                 }
                 .sheet(isPresented: $isShowingBlockedSheet) {
-                    BlockedPostsSheet(
-                        blocked: filterResult.blocked,
-                        palette: palette,
-                        typography: typography,
-                        onOpenStory: { item in
-                            isShowingBlockedSheet = false
-                            selectedStoryForThread = item
-                        },
-                        onUnhide: { id in
-                            env.unhideItem(id)
-                        }
-                    )
+                    BlockedPostsSheet(viewModel: viewModel) { item in
+                        isShowingBlockedSheet = false
+                        selectedStoryForThread = item
+                    }
                 }
                 .task {
                     guard !hasLoadedOnce else { return }
@@ -443,43 +435,94 @@ public struct FeedView: View {
 }
 
 private struct BlockedPostsSheet: View {
-    let blocked: [BlockedItem]
-    let palette: ThemePalette
-    let typography: ThemeTypography
+    let viewModel: FeedViewModel
     let onOpenStory: (HNItem) -> Void
-    let onUnhide: (Int) -> Void
 
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.dismiss) private var dismiss
+
+    private var palette: ThemePalette {
+        ThemePalette.resolve(settings: env.settings, systemColorScheme: systemColorScheme)
+    }
+
+    private var typography: ThemeTypography {
+        ThemeTypography(settings: env.settings)
+    }
+
+    private var blocked: [BlockedItem] {
+        viewModel.filtered(using: env).blocked
+    }
 
     var body: some View {
         NavigationStack {
-            List(blocked) { entry in
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.reason)
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(palette.accent)
-                        Text(entry.item.cleanTitle)
-                            .font(typography.storyTitle)
+            Group {
+                if blocked.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "eye")
+                            .font(.system(size: 28))
+                            .foregroundStyle(palette.secondaryText)
+                        Text("No Filtered Stories")
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(palette.primaryText)
-                            .lineLimit(2)
+                        Text("All stories in this feed are now visible.")
+                            .font(.system(size: 14))
+                            .foregroundStyle(palette.secondaryText)
                     }
-                    Spacer()
-                    if entry.reason == "Hidden" {
-                        Button("Unhide") {
-                            onUnhide(entry.item.id)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(palette.background.ignoresSafeArea())
+                } else {
+                    List(blocked) { entry in
+                        HStack(alignment: .center, spacing: 12) {
+                            Button {
+                                onOpenStory(entry.item)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(entry.reason)
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .foregroundStyle(palette.accent)
+                                    Text(entry.item.cleanTitle)
+                                        .font(typography.storyTitle)
+                                        .foregroundStyle(palette.primaryText)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.leading)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            if entry.reason == "Hidden" {
+                                Button {
+                                    withAnimation(HNMotion.quick) {
+                                        env.unhideItem(entry.item.id)
+                                    }
+                                } label: {
+                                    Text("Unhide")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(palette.accent)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 7)
+                                        .background(Capsule().fill(palette.accent.opacity(0.14)))
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityIdentifier("unhide-story-\(entry.item.id)")
+                            }
                         }
-                        .font(.system(size: 13, weight: .semibold))
+                        .listRowBackground(palette.surface)
+                        .listRowSeparatorTint(palette.separator)
                     }
+                    #if os(iOS)
+                    .listStyle(.insetGrouped)
+                    #endif
+                    .scrollContentBackground(.hidden)
+                    .background(palette.background.ignoresSafeArea())
                 }
-                .contentShape(Rectangle())
-                .onTapGesture { onOpenStory(entry.item) }
-                .listRowBackground(palette.background)
             }
-            .listStyle(.plain)
             .navigationTitle("Filtered Stories")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(palette.background, for: .navigationBar)
             #endif
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
@@ -487,5 +530,8 @@ private struct BlockedPostsSheet: View {
                     }
                 }
         }
+        .tint(palette.accent)
+        .environment(\.colorScheme, palette.isDark ? .dark : .light)
+        .presentationBackground(palette.background)
     }
 }

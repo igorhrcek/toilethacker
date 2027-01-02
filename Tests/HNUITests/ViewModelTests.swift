@@ -147,4 +147,33 @@ struct ViewModelTests {
         #expect(palette.isDark == true)
         #expect(palette.depthGuideColor(for: 2, style: .off) == .clear)
     }
+
+    @Test func hideAndUnhideUpdateBlockedFilterAndSQLitePersistence() async throws {
+        let store = try SQLiteStore(path: ":memory:")
+        let mock = StubHTTP { _ in HTTPResponse(statusCode: 404) }
+        let repo = HNRepository(http: mock, sessionStore: InMemorySessionStore(), store: store)
+        let env = AppEnvironment(repository: repo)
+        let story = HNItem(id: 51146, title: "TRELLIS.3", score: 120)
+
+        let vm = FeedViewModel()
+        vm.rawItems = [story]
+
+        env.hideItem(story)
+        let afterHide = vm.filtered(using: env)
+        #expect(afterHide.visible.isEmpty)
+        #expect(afterHide.blocked.count == 1)
+        #expect(afterHide.blocked[0].item.id == 51146)
+        #expect(afterHide.blocked[0].reason == "Hidden")
+
+        env.unhideItem(story.id)
+        let afterUnhide = vm.filtered(using: env)
+        #expect(afterUnhide.blocked.isEmpty)
+        #expect(afterUnhide.visible.map(\.id) == [51146])
+        #expect(env.toast?.text == "Story restored")
+
+        // Allow async SQLite flag write to flush and verify persistence
+        try await Task.sleep(for: .milliseconds(50))
+        let persistedHidden = await store.loadItemIDs(withFlag: "hidden")
+        #expect(!persistedHidden.contains(51146))
+    }
 }
