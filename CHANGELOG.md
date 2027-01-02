@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.2 - 2027-01-02
+
+- Fix unhide button and theme background in Filtered Stories sheet
+
 ## v1.3.1 - 2027-01-02
 
 - Replace comment menu screenshot with theme gallery showcase
