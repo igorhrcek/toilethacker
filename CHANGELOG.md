@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.3.1 - 2027-01-02
+
+- Replace comment menu screenshot with theme gallery showcase
+- Eliminate mega-thread deep-link loading bottleneck and O(N^2) HTML scan
+
 ## v1.3.0 - 2027-01-02
 
 - Add 54 reading-first themes with separate Light and Dark pairing
